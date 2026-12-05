@@ -1,0 +1,221 @@
+@page
+@inject LaborService Labor
+@inject LaborRepository Repo
+@{
+    // 再計算の画面イメージ（2026/12/09 打合せ用。確定はできない）
+    // マスタを変更しただけでは計算結果は変わらず、この画面で「年月＋対象者」を選んで再計算・確定する方針。
+    ViewData["Title"] = "再計算";
+    ViewData["Nav"] = "masters";
+    var q = HttpContext.Request.Query;
+    var months = Labor.GetMonths();
+    var month = months.Contains(q["month"].ToString()) ? q["month"].ToString() : months.FirstOrDefault();
+    var scope = q["scope"].ToString() is "ss" or "staff" ? q["scope"].ToString() : "all";
+    var change = q["change"].ToString() is "employment" ? "employment" : "health";
+    var before = month == null ? null : Labor.GetMonth(month);
+    var after = month == null ? null : Labor.GetMonth(month);
+    var workplaces = before?.Staff.Select(s => s.MainWorkplace).Where(w => w != "").Distinct().Order().ToList() ?? [];
+    var ss = workplaces.Contains(q["ss"].ToString()) ? q["ss"].ToString() : workplaces.FirstOrDefault() ?? "";
+    var staffList = before?.Staff.OrderBy(s => s.Staff.EmployeeNo).ToList() ?? [];
+    var no = staffList.Any(s => s.Staff.EmployeeNo == q["no"].ToString()) ? q["no"].ToString() : staffList.FirstOrDefault()?.Staff.EmployeeNo ?? "";
+
+    // 変更後のマスタ（例）：支給日の年度の料率だけを変えた複製を作る（保存はしない）
+    var payDate = before?.PayDate ?? DateOnly.MinValue;
+    var target = before?.Masters.RatesFor(payDate);
+    if (after != null && target != null)
+    {
+        var rates = Repo.GetInsuranceRates().Select(r => new InsuranceRates
+        {
+            FiscalYear = r.FiscalYear,
+            ApplyFrom = r.ApplyFrom,
+            CareRate = r.CareRate,
+            ChildSupportRate = r.ChildSupportRate,
+            PensionRate = r.PensionRate,
+            EmploymentRate = r.EmploymentRate + (change == "employment" && r.FiscalYear == target.FiscalYear ? 0.001m : 0m),
+            EmploymentEmployerRate = r.EmploymentEmployerRate,
+            HealthRates = r.HealthRates.ToDictionary(x => x.Key, x => x.Value + (change == "health" && r.FiscalYear == target.FiscalYear ? 0.001m : 0m)),
+        }).ToList();
+        after.Masters = new MasterSet(Repo.GetMinimumWages(), rates);
+    }
+    var changeLabel = change == "employment"
+        ? $"{target?.FiscalYear}年度の雇用保険料率（本人）を {(target?.EmploymentRate * 1000):0.#}/1000 → {((target?.EmploymentRate ?? 0) + 0.001m) * 1000:0.#}/1000 に変更した場合"
+        : $"{target?.FiscalYear}年度の健康保険料率（全都道府県）を 0.1ポイント上げた場合";
+
+    // 対象者
+    bool InScope(StaffMonth s) => scope switch
+    {
+        "ss" => s.MainWorkplace == ss,
+        "staff" => s.Staff.EmployeeNo == no,
+        _ => true,
+    };
+    var rows = new List<(StaffMonth Staff, LedgerMonth Before, LedgerMonth After)>();
+    if (before != null && after != null)
+    {
+        foreach (var s in before.Staff.Where(InScope).OrderBy(s => s.Staff.EmployeeNo))
+        {
+            var a = after.Staff.First(x => x.Staff.EmployeeNo == s.Staff.EmployeeNo);
+            rows.Add((s, LaborCalculator.Estimate(s, before, false), LaborCalculator.Estimate(a, after, false)));
+        }
+    }
+    var changed = rows.Where(r => r.Before.NetPay != r.After.NetPay || r.Before.SocialInsuranceTotal != r.After.SocialInsuranceTotal).ToList();
+    var today = DateOnly.FromDateTime(Clock.Now.DateTime);
+    var closed = before != null && before.PayDate <= today;
+    string MonthJa(string m) => $"{m[..4]}年{int.Parse(m[5..])}月";
+    string Diff(long v) => v == 0 ? "0" : (v > 0 ? "+" : "") + Fmt.Yen(v);
+}
+
+<div class="page-head mb-2">
+    <div>
+        <div class="small mb-1"><a asp-page="/SnMasters/Index">マスタ管理</a></div>
+        <h1 class="page-title">再計算</h1>
+        <div class="page-sub">マスタを変更しただけでは計算結果は変わりません。年月と対象者を選んで再計算し、差額を確認してから確定します（CSVの再取込は不要。画面イメージのため確定はできません）。</div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-xxl-9">
+        <form class="panel mb-3" method="get">
+            <div class="panel-title"><h2>① 再計算の条件</h2></div>
+            <div class="row g-3 align-items-end">
+                <div class="col-sm-3">
+                    <label class="form-label small">対象年月（就業月）</label>
+                    <select class="form-select form-select-sm" name="month">
+                        @foreach (var m in months)
+                        {
+                            <option value="@m" selected="@(m == month)">@MonthJa(m)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-sm-9">
+                    <label class="form-label small">対象者</label>
+                    <div class="d-flex flex-wrap gap-3 align-items-center">
+                        <label class="form-check-label"><input class="form-check-input me-1" type="radio" name="scope" value="all" checked="@(scope == "all")" />全員（一括）</label>
+                        <label class="form-check-label d-flex align-items-center gap-1">
+                            <input class="form-check-input me-1" type="radio" name="scope" value="ss" checked="@(scope == "ss")" />SS単位
+                            <select class="form-select form-select-sm" name="ss" style="width: auto">
+                                @foreach (var w in workplaces)
+                                {
+                                    <option selected="@(w == ss)">@w</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="form-check-label d-flex align-items-center gap-1">
+                            <input class="form-check-input me-1" type="radio" name="scope" value="staff" checked="@(scope == "staff")" />スタッフ個人
+                            <select class="form-select form-select-sm" name="no" style="width: auto">
+                                @foreach (var s in staffList)
+                                {
+                                    <option value="@s.Staff.EmployeeNo" selected="@(s.Staff.EmployeeNo == no)">@s.Staff.EmployeeNo @s.Staff.Name</option>
+                                }
+                            </select>
+                        </label>
+                    </div>
+                </div>
+                <div class="col-sm-9">
+                    <label class="form-label small">変更したマスタ（デモ用の例。実際は前回の計算以降に変更されたマスタを自動で表示）</label>
+                    <select class="form-select form-select-sm" name="change">
+                        <option value="health" selected="@(change == "health")">健康保険料率を0.1ポイント上げた場合</option>
+                        <option value="employment" selected="@(change == "employment")">雇用保険料率（本人）を1/1000上げた場合</option>
+                    </select>
+                </div>
+                <div class="col-sm-3">
+                    <button class="btn btn-primary w-100" type="submit">@Icons.Svg("search", 16) 差額を確認</button>
+                </div>
+            </div>
+        </form>
+
+        @if (before == null)
+        {
+            <div class="panel">取り込んだ勤務データがありません。</div>
+        }
+        else
+        {
+            <div class="panel">
+                <div class="panel-title flex-wrap gap-2">
+                    <h2>② 差額の確認（@MonthJa(before.Month)就業・@(before.PayDate.ToString("yyyy/MM/dd"))支給）</h2>
+                    <span class="small text-muted">対象 @(rows.Count)名 ／ 金額が変わる人 <b>@(changed.Count)名</b></span>
+                </div>
+                <div class="small mb-2"><span class="pill pill-blue">変更内容</span> @changeLabel</div>
+                @if (closed)
+                {
+                    <div class="alert alert-warning py-2 small mb-2">
+                        @Icons.Svg("alert", 16) この月は支給日（@before.PayDate.ToString("yyyy/MM/dd")）を過ぎた「締め済み」の月です。確定すると賃金台帳の金額が変わります（差額は翌月以降の給与で精算が必要です）。
+                    </div>
+                }
+                <div class="table-responsive" style="max-height: 520px">
+                    <table class="table table-sm mst-table mb-0">
+                        <thead class="sticky-top bg-white">
+                            <tr>
+                                <th rowspan="2"><input type="checkbox" checked /></th>
+                                <th rowspan="2">スタッフ</th>
+                                <th rowspan="2">SS</th>
+                                <th colspan="2" class="text-center">健康保険</th>
+                                <th colspan="2" class="text-center">雇用保険</th>
+                                <th colspan="2" class="text-center">控除合計</th>
+                                <th colspan="2" class="text-center">差引支給額</th>
+                            </tr>
+                            <tr>
+                                <th class="text-end">変更前</th><th class="text-end">変更後</th>
+                                <th class="text-end">変更前</th><th class="text-end">変更後</th>
+                                <th class="text-end">変更前</th><th class="text-end">変更後</th>
+                                <th class="text-end">変更後</th><th class="text-end">差額</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in rows)
+                            {
+                                var diff = r.After.NetPay - r.Before.NetPay;
+                                <tr class="@(diff == 0 ? "text-muted" : "")">
+                                    <td><input type="checkbox" checked="@(diff != 0)" /></td>
+                                    <td class="text-nowrap">@r.Staff.Staff.EmployeeNo @r.Staff.Staff.Name</td>
+                                    <td class="text-nowrap">@r.Staff.MainWorkplace</td>
+                                    <td class="text-end">@Fmt.Yen(r.Before.HealthInsurance)</td>
+                                    <td class="text-end @(r.After.HealthInsurance != r.Before.HealthInsurance ? "fw-bold" : "")">@Fmt.Yen(r.After.HealthInsurance)</td>
+                                    <td class="text-end">@Fmt.Yen(r.Before.EmploymentInsurance)</td>
+                                    <td class="text-end @(r.After.EmploymentInsurance != r.Before.EmploymentInsurance ? "fw-bold" : "")">@Fmt.Yen(r.After.EmploymentInsurance)</td>
+                                    <td class="text-end">@Fmt.Yen(r.Before.TotalDeduction)</td>
+                                    <td class="text-end">@Fmt.Yen(r.After.TotalDeduction)</td>
+                                    <td class="text-end">@Fmt.Yen(r.After.NetPay)</td>
+                                    <td class="text-end @(diff < 0 ? "text-danger fw-bold" : diff > 0 ? "text-primary fw-bold" : "")">@Diff(diff)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr class="fw-bold">
+                                <td colspan="9" class="text-end">差額の合計</td>
+                                <td></td>
+                                <td class="text-end">@Diff(rows.Sum(r => r.After.NetPay - r.Before.NetPay))</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
+                    <input class="form-control form-control-sm" style="max-width: 420px" placeholder="再計算の理由（例）2026年度 健康保険料率の改定" />
+                    <button class="btn btn-primary" type="button" data-sn-save>@Icons.Svg("check", 16) チェックした@(changed.Count)名の再計算を確定</button>
+                    <span class="small text-muted">確定すると賃金台帳の金額を更新し、履歴に残します。</span>
+                </div>
+            </div>
+        }
+    </div>
+    <div class="col-xxl-3">
+        <div class="panel mb-3">
+            <div class="panel-title"><h2>再計算の方針</h2></div>
+            <ol class="small mb-0 ps-3">
+                <li class="mb-1">計算結果（賃金・社会保険料・所得税）は取込時に<b>保存</b>します。マスタを変更しても、過去の月の金額は自動では変わりません。</li>
+                <li class="mb-1">マスタを変更したら、この画面で<b>年月＋対象者（全員・SS・個人）</b>を選んで再計算します。CSVの再取込は不要です。</li>
+                <li class="mb-1">確定する前に<b>変更前・変更後の差額</b>を確認できます。再計算しない人はチェックを外します。</li>
+                <li class="mb-1">確定した再計算は、誰が・いつ・どのマスタ変更で・いくら変わったかを<b>履歴</b>に残します。</li>
+                <li>支給日を過ぎた<b>締め済み</b>の月は、確定の前に警告します。</li>
+            </ol>
+        </div>
+        <div class="panel">
+            <div class="panel-title"><h2>再計算の履歴（イメージ）</h2></div>
+            <table class="table table-sm mst-table mb-0">
+                <thead><tr><th>日時</th><th>対象</th><th>理由</th></tr></thead>
+                <tbody>
+                    <tr><td class="text-nowrap">2026/04/03 10:12</td><td>2026年3月・全員（28名）</td><td>2026年度 健康保険料率の改定</td></tr>
+                    <tr><td class="text-nowrap">2026/05/15 16:40</td><td>2026年4月・個人（1名）</td><td>標準報酬月額の等級変更</td></tr>
+                </tbody>
+            </table>
+            <div class="small text-muted mt-1">表示している履歴は架空の例です。</div>
+        </div>
+    </div>
+</div>

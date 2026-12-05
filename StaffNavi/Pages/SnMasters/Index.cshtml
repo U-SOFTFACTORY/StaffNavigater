@@ -20,7 +20,10 @@
             計算に必要なマスタを本システムで持ちます。スタッフナビゲーターと同じ配置・項目名の画面で作成します（12/9打合せ用の画面イメージ。登録・更新はできません）。
         </div>
     </div>
-    <a class="btn btn-primary" asp-page="/SnMasters/Calc">@Icons.Svg("zap", 16) 取込時の計算の流れ</a>
+    <div class="d-flex gap-2">
+        <a class="btn btn-primary" asp-page="/SnMasters/Calc">@Icons.Svg("zap", 16) 取込時の計算の流れ</a>
+        <a class="btn btn-outline-primary" asp-page="/SnMasters/Recalc">@Icons.Svg("history", 16) マスタ変更後の再計算</a>
+    </div>
 </div>
 
 <div class="note-box mb-3">
