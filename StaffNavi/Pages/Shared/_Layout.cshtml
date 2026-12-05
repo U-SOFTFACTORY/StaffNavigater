@@ -42,6 +42,30 @@
                     <span class="brand-sub">労務資料作成支援システム</span>
                 </span>
             </a>
+            @* ユーザー名・通知（2026/12：画面を上に詰めるため、上部ヘッダからサイドメニューへ移動） *@
+            <div class="side-user">
+                <div class="dropdown flex-grow-1 min-w-0">
+                    <button class="side-user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="avatar">@Icons.Svg("user", 16)</span>
+                        <span class="user-text">
+                            <span class="user-company">@latest?.Settings.CompanyName</span>
+                            <span class="user-name">@User.Identity?.Name（@role）</span>
+                        </span>
+                    </button>
+                    <div class="dropdown-menu">
+                        <form method="post" asp-page="/Account/Logout">
+                            <button class="dropdown-item" type="submit">@Icons.Svg("logout", 16) ログアウト</button>
+                        </form>
+                    </div>
+                </div>
+                <a class="side-bell" asp-page="/Index" asp-fragment="alerts" title="要確認データ">
+                    @Icons.Svg("bell", 18)
+                    @if (alertCount > 0)
+                    {
+                        <span class="bell-badge">@alertCount</span>
+                    }
+                </a>
+            </div>
             <nav class="side-nav">
                 @foreach (var item in menu)
                 {
@@ -75,36 +99,13 @@
                     <span class="ms-1">（公開期限 @expiresAt.Value.ToOffset(TimeSpan.FromHours(9)).ToString("yyyy/MM/dd")）</span>
                 }
             </div>
-            <header class="topbar">
+            @* マスタ管理の画面は、検索ボックスを右側のパネルに置き、上部ヘッダは出さない（スマホのメニューボタンのみ） *@
+            <header class="topbar @(nav == "masters" ? "d-lg-none" : "")">
                 <button class="icon-btn d-lg-none" type="button" data-sidebar-open aria-label="メニュー">@Icons.Svg("list", 20)</button>
-                <form class="topbar-search" method="get" asp-page="/Timesheet/Index">
-                    @Icons.Svg("search", 16)
-                    <input type="search" name="q" placeholder="スタッフ名・スタッフ番号・SSで検索..." aria-label="検索" />
-                </form>
-                <div class="topbar-right">
-                    <a class="icon-btn position-relative" asp-page="/Index" asp-fragment="alerts" title="要確認データ">
-                        @Icons.Svg("bell", 20)
-                        @if (alertCount > 0)
-                        {
-                            <span class="bell-badge">@alertCount</span>
-                        }
-                    </a>
-                    <div class="dropdown">
-                        <button class="user-menu" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <span class="avatar">@Icons.Svg("user", 18)</span>
-                            <span class="user-text">
-                                <span class="user-company">@latest?.Settings.CompanyName</span>
-                                <span class="user-name">@User.Identity?.Name（@role）</span>
-                            </span>
-                            @Icons.Svg("chevron-down", 16)
-                        </button>
-                        <div class="dropdown-menu dropdown-menu-end">
-                            <form method="post" asp-page="/Account/Logout">
-                                <button class="dropdown-item" type="submit">@Icons.Svg("logout", 16) ログアウト</button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
+                @if (nav != "masters")
+                {
+                    <partial name="_SearchBox" />
+                }
             </header>
             <main class="content">
                 @if (TempData["Message"] is string message)

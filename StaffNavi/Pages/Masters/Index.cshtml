@@ -8,12 +8,9 @@
     (string Key, string Label, string Icon)[] tabs = [("minwage", "最低賃金（都道府県別）", "coin"), ("insurance", "社会保険料率", "shield"), ("grades", "標準報酬月額", "ledger")];
 }
 
-<div class="page-head">
-    <div>
-        <div class="small mb-1"><a asp-page="/SnMasters/Index">マスタ管理</a> ／ オリジナルの画面</div>
-        <h1 class="page-title">最低賃金・社会保険料率</h1>
-        <div class="page-sub">都道府県別の最低賃金・社会保険料率を年度ごとに管理します（改定は画面の入力のほか、Excelの取込でも更新できます）</div>
-    </div>
+<div class="sn-head">
+    <a asp-page="/SnMasters/Index">マスタ管理</a> ／ スタッフナビゲーターに画面がないもの
+    <h1 class="page-title">最低賃金・社会保険料率 <span class="page-sub fs-6 fw-normal ms-2">年度ごとに管理（画面入力・Excel取込で更新）</span></h1>
 </div>
 
 <ul class="nav nav-tabs mb-3">

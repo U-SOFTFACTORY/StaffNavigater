@@ -4,13 +4,20 @@
     ViewData["Nav"] = "masters";
     var same = SnScreens.All.Where(s => s.Group == SnScreenGroup.Same).GroupBy(s => s.Category).ToList();
     var original = SnScreens.All.Where(s => s.Group == SnScreenGroup.Original).ToList();
+    var items = MasterInventory.All;
+    string Pill(MasterDataStatus st) => st switch
+    {
+        MasterDataStatus.Registered => "<span class=\"mst-status ok\">登録済</span>",
+        MasterDataStatus.Provisional => "<span class=\"mst-status tmp\">仮の値</span>",
+        _ => "<span class=\"mst-status none\">未登録</span>",
+    };
 }
 
-<div class="page-head">
+<div class="page-head mb-2">
     <div>
         <h1 class="page-title">マスタ管理</h1>
         <div class="page-sub">
-            計算に必要なマスタを本システムで持ちます。業務の混乱を避けるため、スタッフナビゲーターと同じ配置・項目名の画面で作成します（12/9打合せ用の画面イメージ。登録・更新はできません）。
+            計算に必要なマスタを本システムで持ちます。スタッフナビゲーターと同じ配置・項目名の画面で作成します（12/9打合せ用の画面イメージ。登録・更新はできません）。
         </div>
     </div>
     <a class="btn btn-primary" asp-page="/SnMasters/Calc">@Icons.Svg("zap", 16) 取込時の計算の流れ</a>
@@ -24,7 +31,7 @@
     </div>
 </div>
 
-<div class="sn-section-title">@Icons.Svg("monitor", 18) スタッフナビゲーターと同じ画面で作成するもの（@SnScreens.All.Count(s => s.Group == SnScreenGroup.Same)画面）</div>
+<div class="sn-section-title">@Icons.Svg("monitor", 18) スタッフナビゲーターと同じ画面（@(same.Sum(g => g.Count()))画面）</div>
 @foreach (var g in same)
 {
     <div class="small text-muted fw-bold mt-3 mb-2">@g.Key</div>
@@ -32,23 +39,65 @@
         @foreach (var s in g)
         {
             <a class="sn-card" href="@s.Url">
-                <span class="sn-card-title">@s.Title <span class="sn-card-page">@s.ManualPage.Split('（')[0]</span></span>
+                <span class="sn-card-title">@s.Title @Html.Raw(Pill(MasterInventory.StatusOf(s.Key)))</span>
                 <span class="sn-card-use">@s.Uses[0]@(s.Uses.Length > 1 ? " ほか" : "")</span>
+                <span class="sn-card-page">@s.ManualPage.Split('（')[0]</span>
             </a>
         }
     </div>
 }
 
-<div class="sn-section-title">@Icons.Svg("plus", 18) スタッフナビゲーターに画面がないため、オリジナルで作成するもの</div>
+<div class="sn-section-title">@Icons.Svg("plus", 18) スタッフナビゲーターに画面がないもの（@(original.Count)画面）</div>
 <div class="sn-hub">
     @foreach (var s in original)
     {
         <a class="sn-card" href="@s.Url" style="border-left: 4px solid #8a5cd1">
-            <span class="sn-card-title">@s.Title @if (s.Key == "MinWage") { <span class="pill pill-green">作成済み</span> }</span>
+            <span class="sn-card-title">@s.Title @Html.Raw(Pill(MasterInventory.StatusOf(s.Key)))</span>
             <span class="sn-card-use">@s.Uses[0]</span>
             <span class="sn-card-page">@s.ManualPage</span>
         </a>
     }
+</div>
+
+@* 先方に入力してもらうものを識別するための一覧 *@
+<div class="panel mt-4" id="list">
+    <div class="panel-title flex-wrap gap-2">
+        <h2>マスタの一覧と登録状況</h2>
+        <div class="btn-group btn-group-sm mst-filter" role="group">
+            <button class="btn btn-outline-secondary active" type="button" data-mst-filter="all">すべて（@items.Length）</button>
+            <button class="btn btn-outline-secondary" type="button" data-mst-filter="client">ディーラウンドに入力いただくもの（@items.Count(i => i.ByClient)）</button>
+            <button class="btn btn-outline-secondary" type="button" data-mst-filter="todo">未登録・仮の値（@items.Count(i => i.Status != MasterDataStatus.Registered)）</button>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-3 small mb-2">
+        <span><span class="mst-status ok">登録済</span> 公表値（厚生労働省・協会けんぽ・国税庁など、またはいただいた資料の値）を登録済み</span>
+        <span><span class="mst-status tmp">仮の値（デモ用）</span> 画面確認用の架空の値。本番では実際の値を入力</span>
+        <span><span class="mst-status none">未登録</span> 値がない、または画面例の値のみ</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm mst-table mb-0">
+            <thead>
+                <tr><th>画面</th><th>マスタ・項目</th><th>登録状況</th><th>現在の値</th><th>入力する人</th><th>更新の時期</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var i in items)
+                {
+                    <tr data-client="@(i.ByClient ? "1" : "0")" data-todo="@(i.Status != MasterDataStatus.Registered ? "1" : "0")">
+                        <td class="text-nowrap"><a href="@i.Screen.Url">@i.Screen.Title</a></td>
+                        <td>@i.Name</td>
+                        <td><span class="mst-status @i.StatusClass">@i.StatusLabel</span></td>
+                        <td>@i.Current</td>
+                        <td><span class="mst-who @(i.ByClient ? "client" : "")">@i.Who</span></td>
+                        <td class="text-nowrap">@i.Timing</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="small text-muted mt-2">
+        「弊社（USF）」のマスタ（公表値）の毎年の更新を、弊社（USF）・ディーラウンドのどちらが行うかは12/9の打合せで確認します。
+        健康保険が組合健保の場合は、協会けんぽの料率ではなく組合の料率の入力が必要です。
+    </div>
 </div>
 
 <div class="row g-3 mt-1">
@@ -68,12 +117,25 @@
         <div class="panel h-100">
             <div class="panel-title"><h2>12/9の打合せで確認すること</h2></div>
             <ol class="small mb-0">
-                <li>スタッフ・受注・引当を本システムでも登録する形でよいか（スタッフナビゲーターと二重入力）</li>
+                <li>スタッフ・受注・引当を本システムでも登録する形でよいか（スタッフナビゲーターと二重入力）。件数が多い場合の入力方法</li>
                 <li>スタッフナビゲーターのマスタアップデートの適用方法と、本システムの料率・税額表の毎年の更新を誰が行うか</li>
                 <li>子ども・子育て支援金を現在どの項目で控除しているか</li>
-                <li>派遣（労使協定方式）の対象スタッフ、厚生年金基金の加入があるか</li>
+                <li>派遣（労使協定方式）の対象スタッフ、厚生年金基金の加入、組合健保の加入があるか</li>
                 <li>時間の端数処理（15分単位など）をスタッフナビゲーターのどの画面で設定しているか（マニュアルに画面の記載がなく、入力結果一覧CSVの項目にのみ存在）</li>
             </ol>
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // 一覧の絞り込み（すべて／ディーラウンドに入力いただくもの／未登録・仮の値）
+        document.querySelectorAll('[data-mst-filter]').forEach(btn => btn.addEventListener('click', () => {
+            const f = btn.dataset.mstFilter;
+            document.querySelectorAll('[data-mst-filter]').forEach(b => b.classList.toggle('active', b === btn));
+            document.querySelectorAll('.mst-table tbody tr').forEach(tr => {
+                tr.hidden = (f === 'client' && tr.dataset.client !== '1') || (f === 'todo' && tr.dataset.todo !== '1');
+            });
+        }));
+    </script>
+}

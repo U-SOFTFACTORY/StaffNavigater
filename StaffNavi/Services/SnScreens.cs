@@ -5,7 +5,7 @@ namespace StaffNavi.Services
     {
         /// <summary>スタッフナビゲーターと同じ画面で作成する</summary>
         Same,
-        /// <summary>スタッフナビゲーターにないため、オリジナルで作成する</summary>
+        /// <summary>スタッフナビゲーターに画面がないもの（本システムのオリジナル画面）</summary>
         Original,
     }
 
