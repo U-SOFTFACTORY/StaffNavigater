@@ -34,6 +34,7 @@ namespace StaffNavi.Services
         public static string Hours(int minutes) => minutes == 0 ? "-" : $"{minutes / 60}:{minutes % 60:00}";
 
         public static string Yen(long value) => value.ToString("#,0");
+        public static string Yen(decimal value) => value.ToString("#,0.##");
 
         public static string Time(TimeOnly? time) => time?.ToString("HH:mm") ?? "";
 

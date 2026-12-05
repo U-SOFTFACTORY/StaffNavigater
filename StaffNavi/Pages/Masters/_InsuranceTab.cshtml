@@ -1,0 +1,46 @@
+@model StaffNavi.Pages.Masters.IndexModel
+@{
+    var imported = Model.InsuranceBatch;
+}
+
+<div class="panel">
+    <div class="d-flex flex-wrap gap-2 align-items-end justify-content-between mb-3">
+        <form method="get" class="d-flex gap-2 align-items-end">
+            <input type="hidden" name="tab" value="check" />
+            <div>
+                <label class="form-label small text-muted mb-1">支給月</label>
+                <select class="form-select" name="month" onchange="this.form.submit()">
+                    @foreach (var m in Model.Months)
+                    {
+                        <option value="@m" selected="@(m == Model.Month)">@(Fmt.Month(m))支給</option>
+                    }
+                </select>
+            </div>
+        </form>
+        <a class="btn btn-outline-primary" asp-page="/Import/Index">@Icons.Svg("upload", 16) 月別社会保険料一覧CSVを取り込む</a>
+    </div>
+    @if (imported == null)
+    {
+        <div class="note-box warn">
+            @Icons.Svg("alert", 18)
+            <div>@(Model.Month != null ? Fmt.Month(Model.Month) + "支給分の" : "")月別社会保険料一覧が未取込です。賃金台帳の社会保険料は、本システムのマスタ（料率・等級）で計算した額を使っています。</div>
+        </div>
+        @if (Model.InsuranceRows.Count > 0)
+        {
+            <partial name="_InsuranceCheck" model="Model.InsuranceRows" />
+        }
+    }
+    else
+    {
+        <div class="small text-muted mb-2">取込ファイル：@imported.FileName（@Fmt.DateTime(imported.ImportedAt) 取込）</div>
+        <partial name="_InsuranceCheck" model="Model.InsuranceRows" />
+    }
+</div>
+<div class="note-box">
+    @Icons.Svg("help", 18)
+    <div>
+        スタッフナビゲーターの「月別社会保険料一覧」（給与管理｜月別社会保険料一覧のCSV）を取り込むと、賃金台帳の社会保険料はその金額（実際に控除した額）になります。
+        本システムのマスタで計算した額と違うスタッフは、勤務表・ダッシュボードの「要確認」に表示されます（等級の変更（随時改定・定時決定）の反映漏れ、加入・喪失の手続き、料率の改定漏れなどの確認に使えます）。
+        スタッフナビゲーターを使わなくなった場合も、マスタ（社会保険料率・標準報酬月額）だけで計算できます。
+    </div>
+</div>

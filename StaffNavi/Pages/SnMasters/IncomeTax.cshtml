@@ -1,0 +1,54 @@
+@page
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "IncomeTax";
+    // マニュアルP127の画面例の値（実際は国税庁の「給与所得の源泉徴収税額表（月額表）」を年分ごとに登録する）
+    (int From, int To, int Kou, int Otsu)[] rows =
+    [
+        (0, 88_000, 0, 0), (88_000, 89_000, 130, 3_100), (89_000, 90_000, 180, 3_100), (90_000, 91_000, 230, 3_100), (91_000, 92_000, 280, 3_100),
+        (92_000, 93_000, 330, 3_200), (93_000, 94_000, 380, 3_200), (94_000, 95_000, 430, 3_200), (95_000, 96_000, 480, 3_300), (96_000, 97_000, 530, 3_300),
+        (97_000, 98_000, 580, 3_400), (98_000, 99_000, 630, 3_400), (99_000, 101_000, 710, 3_500), (101_000, 103_000, 810, 3_500), (103_000, 105_000, 910, 3_600),
+    ];
+}
+
+<div class="sn-win narrow">
+    <div class="sn-titlebar"><span>所得税マスタ</span><span class="sn-x">✕</span></div>
+    <div class="sn-toolbar"><span class="ms-auto"></span><button class="sn-btn" type="button" data-sn-save>OK</button></div>
+    <div class="sn-body">
+        <div class="sn-cols">
+            <div class="sn-right">
+                <div class="sn-scroll" style="height: 420px">
+                    <table class="sn-grid sn-calc">
+                        <thead>
+                            <tr><th colspan="2" rowspan="2">報酬月額</th><th colspan="8">税額(甲欄)</th><th rowspan="2">税額<br />(乙欄)</th></tr>
+                            <tr><th colspan="8">扶養親族等の数</th></tr>
+                            <tr><th class="key">以上</th><th>未満</th>@for (var i = 0; i <= 7; i++) { <th>@(i)人</th> }<th>乙</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in rows)
+                            {
+                                <tr class="@(r.From == 0 ? "sel" : "")">
+                                    <td class="num">@Fmt.Yen(r.From)</td><td class="num">@Fmt.Yen(r.To)</td><td class="num">@Fmt.Yen(r.Kou)</td>
+                                    @for (var i = 1; i <= 7; i++) { <td class="num">0</td> }
+                                    <td class="num">@Fmt.Yen(r.Otsu)</td>
+                                </tr>
+                            }
+                            <tr><td colspan="11" class="text-center text-muted">（以下、月額表の全行）</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="d-flex flex-column gap-1">
+                <button class="sn-btn" type="button" data-sn-save>追加</button>
+                <button class="sn-btn" type="button" data-sn-save>削除</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Notes {
+    <div class="small text-muted mt-2">
+        表示している税額はマニュアルの画面例の値です。実際は国税庁の「給与所得の源泉徴収税額表（月額表）」を年分ごとに登録します。
+        社会保険料等控除後の給与（課税対象額）と、スタッフの税タブの「税区分（甲欄・乙欄）」「扶養人数」で税額を引きます。
+    </div>
+}

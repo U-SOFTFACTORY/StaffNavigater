@@ -1,0 +1,49 @@
+@{
+    Layout = "_Layout";
+    // 各画面で ViewData["SnKey"] にスクリーンのキーを設定する
+    var screen = SnScreens.Get((string)ViewData["SnKey"]!);
+    ViewData["Title"] = screen.Title;
+    ViewData["Nav"] = "masters";
+}
+
+<div class="page-head">
+    <div>
+        <div class="small mb-1"><a asp-page="/SnMasters/Index">マスタ管理</a> ／ @(screen.Group == SnScreenGroup.Same ? "スタッフナビゲーターと同じ画面" : "オリジナルの画面")</div>
+        <h1 class="page-title">@screen.Title</h1>
+        <div class="page-sub">
+            @if (screen.Group == SnScreenGroup.Same)
+            {
+                <span>スタッフナビゲーターの「@screen.Menu」と同じ配置・項目名で作成します（画面イメージ。登録・更新はできません）。</span>
+            }
+            else
+            {
+                <span>スタッフナビゲーターに登録画面がないため、本システムのオリジナル画面として作成します（画面イメージ。登録・更新はできません）。</span>
+            }
+        </div>
+    </div>
+    <a class="btn btn-outline-secondary" asp-page="/SnMasters/Calc">@Icons.Svg("zap", 16) 取込時の計算の流れ</a>
+</div>
+
+<div class="sn-info">
+    <div><span class="label">SNのメニュー</span>@screen.Menu</div>
+    <div><span class="label">マニュアル</span>@screen.ManualPage</div>
+    <span class="sn-legend"><i></i>オレンジ枠＝タイムシート取込時の計算に使う項目</span>
+</div>
+
+<div class="row g-3">
+    <div class="col-xxl-9">
+        @RenderBody()
+    </div>
+    <div class="col-xxl-3">
+        <div class="panel">
+            <div class="panel-title"><h2>取込時の計算での使い道</h2></div>
+            <ul class="sn-uses small">
+                @foreach (var use in screen.Uses)
+                {
+                    <li>@use</li>
+                }
+            </ul>
+            @RenderSection("Notes", required: false)
+        </div>
+    </div>
+</div>

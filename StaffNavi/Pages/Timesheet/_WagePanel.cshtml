@@ -1,0 +1,213 @@
+@model StaffNavi.Pages.Timesheet.IndexModel
+@{
+    var current = Model.Current!;
+    var view = Model.View!;
+    var w = current.Wages;
+    var s = view.Settings;
+    string Rate(decimal rate) => (rate * 100).ToString("0.#") + "%";
+    string Time(WageItem item) => item switch
+    {
+        WageItem.Basic => Fmt.Hours(w.Minutes(l => l.BasicMinutes)),
+        WageItem.Overtime => Fmt.Hours(w.Minutes(l => l.OvertimeMinutes)),
+        WageItem.Night => Fmt.Hours(w.Minutes(l => l.NightMinutes)),
+        WageItem.NightOvertime => Fmt.Hours(w.Minutes(l => l.NightOvertimeMinutes)),
+        WageItem.Holiday => Fmt.Hours(w.Minutes(l => l.HolidayMinutes)),
+        WageItem.PaidLeave => Fmt.Hours(w.Minutes(l => l.PaidLeaveMinutes)),
+        _ => $"{w.Lines.Sum(l => l.Sheet.Summary.AttendanceDays)}日",
+    };
+    // 支給率は受注ごとの単価（入力結果一覧の単価、または受注の支払単価×設定の割増率）÷基本の単価
+    string RateOf(WageItem item)
+    {
+        if (item == WageItem.Commute)
+        {
+            return "日額";
+        }
+        var rates = w.Lines.Where(l => l.BasicPrice > 0).Select(l => Rate((item switch
+        {
+            WageItem.Overtime => l.OvertimePrice,
+            WageItem.Night => l.NightPrice,
+            WageItem.NightOvertime => l.NightOvertimePrice,
+            WageItem.Holiday => l.HolidayPrice,
+            WageItem.PaidLeave => l.PaidLeavePrice,
+            _ => l.BasicPrice,
+        }) / l.BasicPrice)).Distinct().ToList();
+        return string.Join("／", rates) + (item == WageItem.Overtime && w.Over60Minutes > 0 ? "（60h超は上乗せ）" : "");
+    }
+    var rules = w.Lines.Select(l => l.Condition != null ? $"入力結果一覧（{l.BasicRounding.Label}）" : $"計算設定（{l.BasicRounding.Label}）").Distinct();
+}
+
+<div class="panel" id="wages">
+    <div class="panel-title">
+        <h2>賃金（本システムの計算）</h2>
+        <a class="more" asp-page="/Masters/Index" asp-route-tab="conditions" asp-route-month="@view.Month">計算条件：@string.Join("・", rules) →</a>
+    </div>
+    <div class="row g-3">
+        <div class="col-xxl-7">
+            <div class="table-wrap">
+                <table class="table table-app table-sm wage-table mb-0">
+                    <thead><tr><th></th><th>項目</th><th class="num">時間</th><th class="num">支給率</th><th class="num">計算額</th><th class="num">修正後</th></tr></thead>
+                    <tbody>
+                        @foreach (var item in WageItemExtensions.All)
+                        {
+                            var adjusted = w.IsAdjusted(item);
+                            var calc = w.Calculated.GetValueOrDefault(item);
+                            var final = w.Final(item);
+                            if (calc == 0 && !adjusted && item is WageItem.Holiday or WageItem.NightOvertime or WageItem.PaidLeave)
+                            {
+                                continue;
+                            }
+                            <tr class="@(adjusted ? "row-corrected" : "")">
+                                <td class="text-nowrap">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#wageModal"
+                                            data-item="@item" data-label="@item.Label()" data-calc="@Fmt.Yen(calc)" data-current="@final">
+                                        @Icons.Svg("edit", 14) 修正
+                                    </button>
+                                </td>
+                                <td>
+                                    @item.Label()
+                                    @if (adjusted)
+                                    {
+                                        var a = w.Adjustments[item];
+                                        <div class="small text-muted">理由：@a.Reason（@a.AdjustedBy @Fmt.DateTime(a.AdjustedAt)）</div>
+                                    }
+                                </td>
+                                <td class="num">@Time(item)</td>
+                                <td class="num small text-muted text-nowrap">@RateOf(item)</td>
+                                <td class="num @(adjusted ? "text-muted text-decoration-line-through" : "")">@Fmt.Yen(calc)</td>
+                                <td class="num fw-bold">
+                                    @Fmt.Yen(final)
+                                    @if (adjusted)
+                                    {
+                                        <form method="post" asp-page-handler="RevokeAdjust" class="d-inline" data-confirm="この項目の修正を取り消し、計算額に戻します。よろしいですか？（修正の記録は残ります）">
+                                            <input type="hidden" name="id" value="@w.Adjustments[item].Id" />
+                                            <input type="hidden" name="month" value="@view.Month" />
+                                            <input type="hidden" name="emp" value="@current.Staff.EmployeeNo" />
+                                            <input type="hidden" name="site" value="@Model.Site" />
+                                            <input type="hidden" name="filter" value="@Model.Filter" />
+                                            <input type="hidden" name="q" value="@Model.Q" />
+                                            <button class="btn btn-link btn-sm p-0 ms-1" type="submit" title="計算額に戻す">@Icons.Svg("undo", 14)</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold">
+                            <td></td>
+                            <td colspan="3">総支給額（交通費を含む）</td>
+                            <td class="num">@Fmt.Yen(w.CalculatedTotal)</td>
+                            <td class="num">@Fmt.Yen(w.FinalTotal)</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+        <div class="col-xxl-5">
+            <div class="small fw-bold mb-1">受注ごとの内訳（時間区分ごとの単価 × 時間）</div>
+            <div class="table-wrap">
+                <table class="table table-app table-sm mb-0">
+                    <thead><tr><th>受注</th><th>計算条件</th><th class="num">単価</th><th class="num">最低賃金</th><th class="num">金額</th></tr></thead>
+                    <tbody>
+                        @foreach (var line in w.Lines)
+                        {
+                            <tr class="@(line.BelowMinimum ? "row-warning" : "")">
+                                <td class="small">@line.Sheet.Order.Name<div class="text-muted">@line.Prefecture</div></td>
+                                <td class="small">@if (line.Condition != null) { <span class="pill pill-purple">ｽﾀｯﾌﾅﾋﾞ</span> } else { <span class="pill pill-orange">計算設定</span> }<div class="text-muted">@line.BasicRounding.Label</div></td>
+                                <td class="num">@Fmt.Yen(line.BasicPrice)</td>
+                                <td class="num text-nowrap">
+                                    @if (line.MinimumWage != null)
+                                    {
+                                        <span title="@line.MinimumWage.EffectiveDate.ToString("yyyy/MM/dd")発効">@Fmt.Yen(line.MinimumWage.Amount)</span>
+                                        @if (line.BelowMinimum)
+                                        {
+                                            <div><span class="pill pill-red">下回る</span></div>
+                                        }
+                                        else
+                                        {
+                                            <div><span class="pill pill-green">OK</span></div>
+                                        }
+                                    }
+                                </td>
+                                <td class="num">@Fmt.Yen(line.Total)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (w.Over60Minutes > 0)
+            {
+                <div class="small text-muted mt-2">月の時間外が60時間を超えたため、超えた @Fmt.Hours(w.Over60Minutes) に割増（@string.Join("／", w.Lines.Where(l => l.Over60Minutes > 0).Select(l => Fmt.Yen(l.Over60Price) + "円/時間").Distinct())）を上乗せしています。</div>
+            }
+            <div class="small text-muted mt-2">最低賃金は<a asp-page="/Masters/Index">マスタ</a>の就業先の都道府県・勤務日の額です。勤務表を補正すると、賃金も自動で再計算されます。</div>
+        </div>
+    </div>
+
+    @if (w.History.Count > 0)
+    {
+        <div class="small fw-bold mt-3 mb-1">賃金の修正履歴</div>
+        <div class="table-wrap">
+            <table class="table table-app table-sm mb-0">
+                <thead><tr><th>修正日時</th><th>項目</th><th class="num">計算額</th><th class="num">修正前</th><th class="num">修正後</th><th>理由・根拠</th><th>修正者</th><th>状態</th></tr></thead>
+                <tbody>
+                    @foreach (var a in w.History.OrderByDescending(x => x.AdjustedAt))
+                    {
+                        <tr class="@(a.Revoked ? "text-muted" : "")">
+                            <td class="text-nowrap">@Fmt.DateTime(a.AdjustedAt)</td>
+                            <td class="small">@a.Item.Label()</td>
+                            <td class="num">@Fmt.Yen(a.Calculated)</td>
+                            <td class="num">@Fmt.Yen(a.Before)</td>
+                            <td class="num fw-bold">@Fmt.Yen(a.After)</td>
+                            <td class="small">@a.Reason @if (a.Evidence != null) { <div class="text-muted">根拠：@a.Evidence</div> }</td>
+                            <td>@a.AdjustedBy</td>
+                            <td>@if (a.Revoked) { <span class="pill pill-gray">取消済み</span> } else { <span class="pill pill-green">有効</span> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="modal fade" id="wageModal" tabindex="-1" aria-labelledby="wageModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" asp-page-handler="Adjust">
+            <input type="hidden" name="month" value="@view.Month" />
+            <input type="hidden" name="emp" value="@current.Staff.EmployeeNo" />
+            <input type="hidden" name="site" value="@Model.Site" />
+            <input type="hidden" name="filter" value="@Model.Filter" />
+            <input type="hidden" name="q" value="@Model.Q" />
+            <input type="hidden" name="item" />
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="wageModalLabel">賃金の修正 <small class="text-muted" data-field="label"></small></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="閉じる"></button>
+            </div>
+            <div class="modal-body">
+                <table class="table table-sm diff-table mb-3">
+                    <tr><th class="text-muted fw-normal" style="width: 140px">スタッフ</th><td>@current.Staff.Name（@current.Staff.EmployeeNo）@Fmt.Month(view.Month)</td></tr>
+                    <tr><th class="text-muted fw-normal">計算額</th><td><span data-field="calc"></span> 円</td></tr>
+                </table>
+                <div class="mb-3">
+                    <label class="form-label">修正後の金額 <span class="text-danger">*</span></label>
+                    <div class="input-group"><input class="form-control text-end" type="number" name="amount" min="0" required /><span class="input-group-text">円</span></div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">修正理由 <span class="text-danger">*</span></label>
+                    <textarea class="form-control" name="reason" rows="2" required placeholder="例：店長承認の深夜手当（シフト表で確認）を加算"></textarea>
+                </div>
+                <div>
+                    <label class="form-label">根拠資料</label>
+                    <input class="form-control" name="evidence" placeholder="例：シフト表（10月分）、店長承認書" />
+                </div>
+                <div class="note-box mt-3">
+                    @Icons.Svg("shield", 18)
+                    <div>計算額は変更されず、修正後の金額・理由・修正者・日時が履歴として記録されます。賃金台帳は修正後の金額で作成されます（いつでも計算額に戻せます）。</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">キャンセル</button>
+                <button type="submit" class="btn btn-primary px-4">@Icons.Svg("check", 16) 修正を登録</button>
+            </div>
+        </form>
+    </div>
+</div>

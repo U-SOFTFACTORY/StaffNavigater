@@ -15,6 +15,9 @@ namespace StaffNavi.Pages
         public int ActiveCorrectionCount { get; private set; }
         public int RevokedCorrectionCount { get; private set; }
         public List<(StaffMonth Staff, OrderSheet Sheet, DayEntry Day)> Alerts { get; private set; } = [];
+
+        /// <summary>月単位の要確認（最低賃金・社会保険の加入状況）</summary>
+        public List<(StaffMonth Staff, string Message)> MonthAlerts { get; private set; } = [];
         public List<Correction> RecentCorrections { get; private set; } = [];
         public List<ImportBatch> RecentBatches { get; private set; } = [];
 
@@ -39,6 +42,7 @@ namespace StaffNavi.Pages
                     .SelectMany(s => s.Sheets.SelectMany(sheet => sheet.Days.Where(d => d.Warnings.Count > 0).Select(d => (s, sheet, d))))
                     .OrderBy(a => a.d.Date)
                     .ToList();
+                MonthAlerts = Latest.Staff.SelectMany(s => s.MonthWarnings.Select(m => (s, m))).ToList();
             }
         }
     }

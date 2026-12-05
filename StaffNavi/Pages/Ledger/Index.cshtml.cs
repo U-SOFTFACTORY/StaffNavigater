@@ -19,6 +19,12 @@ namespace StaffNavi.Pages.Ledger
         [BindProperty(SupportsGet = true)]
         public string? Q { get; set; }
 
+        /// <summary>作成元（calc：本システムの計算（既定）、payroll：給与計算書CSV）</summary>
+        [BindProperty(SupportsGet = true)]
+        public string? Source { get; set; }
+
+        public LedgerSource LedgerSource => Source == "payroll" ? LedgerSource.Payroll : LedgerSource.Calculated;
+
         public List<int> Years { get; private set; } = [];
         public List<string> Sites { get; private set; } = [];
         public List<StaffMember> StaffList { get; private set; } = [];
@@ -38,7 +44,7 @@ namespace StaffNavi.Pages.Ledger
             Year = Year != null && Years.Contains(Year.Value) ? Year : Years.FirstOrDefault(y => y <= Clock.Now.Year, Years[0]);
             Workplaces = labor.GetStaffWorkplaces();
             Sites = Workplaces.Values.SelectMany(x => x).Distinct().Order().ToList();
-            var book = labor.GetLedgerBook(Year.Value);
+            var book = labor.GetLedgerBook(Year.Value, source: LedgerSource);
             var key = Q?.Replace(" ", "").Replace("　", "") ?? "";
             // 賃金台帳はその年に支給のあったスタッフが対象
             StaffList = repo.GetStaff()
@@ -55,8 +61,10 @@ namespace StaffNavi.Pages.Ledger
             }
         }
 
-        /// <summary>賃金台帳CSV（先方の賃金台帳Excel「csv」シートと同じ61項目）で出力する</summary>
-        public IActionResult OnGetCsv()
+        /// <summary>
+        /// 賃金台帳を出力する。CSV：先方の賃金台帳Excel「csv」シートと同じ項目、Excel：「印刷用」と同じ並びのシート＋csv形式のシート
+        /// </summary>
+        public IActionResult OnGetCsv(string? format)
         {
             OnGet();
             if (Current == null)
@@ -65,8 +73,18 @@ namespace StaffNavi.Pages.Ledger
             }
             var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders };
             rows.AddRange(Columns.Where(c => c != null).Select(c => StaffNavigatorFormat.LedgerCsvRow(c!)));
-            repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をCSVで出力しました（{Year}年、{Current.Name}）");
-            return File(StaffNavigatorFormat.ToShiftJis(CsvText.Write(rows)), "text/csv", $"賃金台帳_{Year}_{Current.EmployeeNo}.csv");
+            var sourceLabel = LedgerSource == LedgerSource.Payroll ? "給与計算書" : "本システムの計算";
+            var fileBase = $"賃金台帳_{Year}_{Current.EmployeeNo}";
+            if (ExcelExport.ParseFormat(format) == ExportFormat.Excel)
+            {
+                using var book = new ClosedXML.Excel.XLWorkbook();
+                ExcelExport.AddLedgerSheet(book, Year!.Value, Current, Columns, repo.GetSettings().CompanyName);
+                ExcelExport.AddTable(book, "csv", rows);
+                repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をExcelで出力しました（{Year}年、{Current.Name}、{sourceLabel}）");
+                return File(ExcelExport.ToBytes(book), ExcelExport.ContentType, fileBase + ".xlsx");
+            }
+            repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をCSVで出力しました（{Year}年、{Current.Name}、{sourceLabel}）");
+            return File(StaffNavigatorFormat.ToShiftJis(CsvText.Write(rows)), "text/csv", fileBase + ".csv");
         }
     }
 }

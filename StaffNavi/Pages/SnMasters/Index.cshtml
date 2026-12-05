@@ -1,0 +1,79 @@
+@page
+@{
+    ViewData["Title"] = "マスタ管理";
+    ViewData["Nav"] = "masters";
+    var same = SnScreens.All.Where(s => s.Group == SnScreenGroup.Same).GroupBy(s => s.Category).ToList();
+    var original = SnScreens.All.Where(s => s.Group == SnScreenGroup.Original).ToList();
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">マスタ管理</h1>
+        <div class="page-sub">
+            計算に必要なマスタを本システムで持ちます。業務の混乱を避けるため、スタッフナビゲーターと同じ配置・項目名の画面で作成します（12/9打合せ用の画面イメージ。登録・更新はできません）。
+        </div>
+    </div>
+    <a class="btn btn-primary" asp-page="/SnMasters/Calc">@Icons.Svg("zap", 16) 取込時の計算の流れ</a>
+</div>
+
+<div class="note-box mb-3">
+    @Icons.Svg("help", 18)
+    <div>
+        タイムシートを取り込むと、ここのマスタの値で賃金・社会保険料・所得税を計算します（スタッフナビゲーターからのデータ連携はしません）。
+        各画面の<span style="outline: 2px solid #f29a1f; padding: 0 4px">オレンジ枠</span>が、計算に使う項目です。
+    </div>
+</div>
+
+<div class="sn-section-title">@Icons.Svg("monitor", 18) スタッフナビゲーターと同じ画面で作成するもの（@SnScreens.All.Count(s => s.Group == SnScreenGroup.Same)画面）</div>
+@foreach (var g in same)
+{
+    <div class="small text-muted fw-bold mt-3 mb-2">@g.Key</div>
+    <div class="sn-hub">
+        @foreach (var s in g)
+        {
+            <a class="sn-card" href="@s.Url">
+                <span class="sn-card-title">@s.Title <span class="sn-card-page">@s.ManualPage.Split('（')[0]</span></span>
+                <span class="sn-card-use">@s.Uses[0]@(s.Uses.Length > 1 ? " ほか" : "")</span>
+            </a>
+        }
+    </div>
+}
+
+<div class="sn-section-title">@Icons.Svg("plus", 18) スタッフナビゲーターに画面がないため、オリジナルで作成するもの</div>
+<div class="sn-hub">
+    @foreach (var s in original)
+    {
+        <a class="sn-card" href="@s.Url" style="border-left: 4px solid #8a5cd1">
+            <span class="sn-card-title">@s.Title @if (s.Key == "MinWage") { <span class="pill pill-green">作成済み</span> }</span>
+            <span class="sn-card-use">@s.Uses[0]</span>
+            <span class="sn-card-page">@s.ManualPage</span>
+        </a>
+    }
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-lg-6">
+        <div class="panel h-100">
+            <div class="panel-title"><h2>作成しないもの</h2></div>
+            <ul class="small mb-0">
+                <li>銀行・郵便番号・局長通達・適用対象業務・日本標準職業分類の各マスタ</li>
+                <li>労使協定（等級・職種・労使協定データ）… 派遣の労使協定方式を扱う場合に追加</li>
+                <li>担当者・商品・定形文・SMS定形文・責任の程度・各種マスタ（コード表）・外国人雇用・キャリアアップ</li>
+                <li>基本マスタの取引先銀行・初期値・旧姓設定・メール・プロキシ・Navi電子申請タブ</li>
+                <li>スタッフ登録の業務・資格・家族・外国人・期限・希望・健診・契約・メモタブ</li>
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel h-100">
+            <div class="panel-title"><h2>12/9の打合せで確認すること</h2></div>
+            <ol class="small mb-0">
+                <li>スタッフ・受注・引当を本システムでも登録する形でよいか（スタッフナビゲーターと二重入力）</li>
+                <li>スタッフナビゲーターのマスタアップデートの適用方法と、本システムの料率・税額表の毎年の更新を誰が行うか</li>
+                <li>子ども・子育て支援金を現在どの項目で控除しているか</li>
+                <li>派遣（労使協定方式）の対象スタッフ、厚生年金基金の加入があるか</li>
+                <li>時間の端数処理（15分単位など）をスタッフナビゲーターのどの画面で設定しているか（マニュアルに画面の記載がなく、入力結果一覧CSVの項目にのみ存在）</li>
+            </ol>
+        </div>
+    </div>
+</div>

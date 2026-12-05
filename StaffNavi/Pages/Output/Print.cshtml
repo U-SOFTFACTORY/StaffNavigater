@@ -212,7 +212,7 @@ else
                         @for (var m = 1; m <= 12; m++)
                         {
                             var c = columns[m - 1];
-                            <th>@(m)月@(c?.IsEstimate == true ? "(試算)" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</th>
+                            <th>@(m)月@(c?.IsEstimate == true && Model.Source == "payroll" ? "(計算)" : "")@(Model.Mark && c?.AdjustmentCount > 0 ? "◆" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</th>
                         }
                         <th>合計</th>
                     </tr>
@@ -246,9 +246,17 @@ else
                     }
                 </tbody>
             </table>
-            @if (estimated)
+            @if (estimated && Model.Source != "payroll")
             {
-                <div class="notes">(試算) の月は給与計算書が未取込のため、勤務表から簡易計算した参考値です。</div>
+                <div class="notes">本システムで計算した賃金台帳です（勤務表の補正・賃金の修正を反映。社会保険料はマスタの年度別・都道府県別の料率）。</div>
+            }
+            else if (estimated)
+            {
+                <div class="notes">(計算) の月は給与計算書が未取込のため、本システムで計算した値です。</div>
+            }
+            @if (Model.Mark && filled.Any(x => x.AdjustmentCount > 0))
+            {
+                <div class="notes">◆ 賃金を修正した月です。計算額・修正後の金額・理由・修正者は修正履歴に記録されています。</div>
             }
             @if (marked)
             {

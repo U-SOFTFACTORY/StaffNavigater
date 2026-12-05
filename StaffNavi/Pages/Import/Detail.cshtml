@@ -20,7 +20,7 @@
         <div class="stat-chip"><span class="label">種類</span><span class="value">@b.Kind.Label()</span></div>
         @if (b.TargetMonth != null)
         {
-            <div class="stat-chip"><span class="label">対象月</span><span class="value">@Fmt.Month(b.TargetMonth)@(b.Kind == ImportKind.Payroll ? "支給" : "")</span></div>
+            <div class="stat-chip"><span class="label">対象月</span><span class="value">@Fmt.Month(b.TargetMonth)@b.Kind.MonthSuffix()</span></div>
         }
         <div class="stat-chip"><span class="label">取込日時</span><span class="value">@Fmt.DateTime(b.ImportedAt)</span></div>
         <div class="stat-chip"><span class="label">取込者</span><span class="value">@b.ImportedBy</span></div>

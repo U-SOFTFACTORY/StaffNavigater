@@ -1,0 +1,92 @@
+@model StaffNavi.Pages.Masters.IndexModel
+@{
+    var view = Model.ConditionView;
+    string Pct(decimal price, decimal basic) => basic > 0 ? (price / basic * 100).ToString("0.#") + "%" : "";
+}
+
+<div class="panel">
+    <div class="d-flex flex-wrap gap-2 align-items-end justify-content-between mb-3">
+        <form method="get" class="d-flex gap-2 align-items-end">
+            <input type="hidden" name="tab" value="conditions" />
+            <div>
+                <label class="form-label small text-muted mb-1">就業月（給与締日の月）</label>
+                <select class="form-select" name="month" onchange="this.form.submit()">
+                    @foreach (var m in Model.Months)
+                    {
+                        <option value="@m" selected="@(m == Model.Month)">@Fmt.Month(m)</option>
+                    }
+                </select>
+            </div>
+        </form>
+        <a class="btn btn-outline-primary" asp-page="/Import/Index">@Icons.Svg("upload", 16) 入力結果一覧CSVを取り込む</a>
+    </div>
+
+    @if (view == null)
+    {
+        <p class="text-muted mb-0">タイムシートを取り込んだ月がありません。</p>
+    }
+    else
+    {
+        var lines = view.Staff.SelectMany(s => s.Wages.Lines.Select(l => (Staff: s.Staff, Line: l))).ToList();
+        var fromSn = lines.Count(x => x.Line.Condition != null);
+        <div class="stat-chips mb-3">
+            <div class="stat-chip"><span class="label">勤務表（スタッフ×受注）</span><span class="value">@lines.Count 件</span></div>
+            <div class="stat-chip"><span class="label">スタッフナビゲーターの条件</span><span class="value">@fromSn 件</span></div>
+            <div class="stat-chip"><span class="label">計算設定で計算</span><span class="value @(lines.Count - fromSn > 0 ? "text-warning" : "")">@(lines.Count - fromSn) 件</span></div>
+            <div class="stat-chip"><span class="label">取込ファイル</span><span class="value small">@(view.ConditionBatches.Count > 0 ? string.Join("、", view.ConditionBatches.Select(b => b.FileName)) : "未取込")</span></div>
+        </div>
+        <div class="table-wrap" style="max-height: 620px">
+            <table class="table table-app table-sm">
+                <thead>
+                    <tr>
+                        <th>スタッフ</th><th>受注</th><th>計算条件</th><th>時間の端数処理</th><th>金額の端数</th>
+                        <th class="num">基本</th><th class="num">普通残</th><th class="num">深夜</th><th class="num">深夜残</th><th class="num">休出</th><th class="num">60h超（上乗せ）</th><th>受注一覧の単価</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var (staff, l) in lines)
+                    {
+                        var differs = l.Condition?.Basic != null && l.Condition.Basic != l.Sheet.Order.HourlyWage;
+                        <tr class="@(l.Condition == null ? "row-warning" : "")">
+                            <td class="text-nowrap">@staff.Name<div class="small text-muted">@staff.EmployeeNo</div></td>
+                            <td class="small">@l.Sheet.Order.Name<div class="text-muted">@l.Sheet.Order.OrderNo</div></td>
+                            <td>
+                                @if (l.Condition != null)
+                                {
+                                    <span class="pill pill-purple">スタッフナビゲーター</span>
+                                }
+                                else
+                                {
+                                    <span class="pill pill-orange">計算設定</span>
+                                }
+                            </td>
+                            <td class="small text-nowrap">基本 @l.BasicRounding.Label<div>残業 @l.OvertimeRounding.Label@(l.RoundDaily ? "（1日ごと）" : "")</div></td>
+                            <td class="small">@l.AmountRounding.Label()</td>
+                            <td class="num fw-bold">@Fmt.Yen(l.BasicPrice)</td>
+                            <td class="num">@Fmt.Yen(l.OvertimePrice)<div class="small text-muted">@Pct(l.OvertimePrice, l.BasicPrice)</div></td>
+                            <td class="num">@Fmt.Yen(l.NightPrice)<div class="small text-muted">@Pct(l.NightPrice, l.BasicPrice)</div></td>
+                            <td class="num">@Fmt.Yen(l.NightOvertimePrice)<div class="small text-muted">@Pct(l.NightOvertimePrice, l.BasicPrice)</div></td>
+                            <td class="num">@Fmt.Yen(l.HolidayPrice)<div class="small text-muted">@Pct(l.HolidayPrice, l.BasicPrice)</div></td>
+                            <td class="num">@Fmt.Yen(l.Over60Price)</td>
+                            <td class="small text-nowrap">
+                                @Fmt.Yen(l.Sheet.Order.HourlyWage)円
+                                @if (differs)
+                                {
+                                    <span class="pill pill-red">違う</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+<div class="note-box">
+    @Icons.Svg("help", 18)
+    <div>
+        スタッフナビゲーターの「入力結果一覧CSV」（給与管理｜入力結果一覧CSV出力）を取り込むと、受注引当ごとの単価（時間外単価の掛率をかけた後の金額）・時間の端数処理（合計時間端数設定）・金額の端数処理（合計計算端数設定）で賃金を計算します。
+        スタッフナビゲーターの基本マスタ・受注の設定がそのまま反映されるため、割増率・計算単位を本システムで二重に管理する必要はありません。
+        入力結果一覧にないスタッフ・受注（取込前の月や、新しい受注など）は、<a asp-page="/Settings/Index">設定画面</a>の割増率・計算単位で計算します（「計算設定」と表示）。
+    </div>
+</div>

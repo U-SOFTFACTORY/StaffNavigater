@@ -62,6 +62,7 @@ namespace StaffNavi.Services
             new("扶養家族人数", LedgerValueKind.Count, s => s.Dependents, 4),
             new("健康保険", LedgerValueKind.Yen, s => s.HealthInsurance, 4),
             new("介護保険", LedgerValueKind.Yen, s => s.CareInsurance, 4),
+            new("子ども・子育て支援金", LedgerValueKind.Yen, s => s.ChildSupport, 4),
             new("厚生年金", LedgerValueKind.Yen, s => s.Pension, 4),
             new("厚生年金基金", LedgerValueKind.Yen, s => s.PensionFund, 4),
             new("雇用保険", LedgerValueKind.Yen, s => s.EmploymentInsurance, 4),
@@ -115,6 +116,8 @@ namespace StaffNavi.Services
             "遅早控除", "欠勤控除", "休暇手当", "休暇控除", "その他課税", "その他非課税", "課税支給額", "非課税支給額", "総支給額",
             "雇用保険対象額", "扶養家族人数", "健康保険", "介護保険", "厚生年金", "厚生年金基金", "雇用保険", "社保合計",
             "課税対象額", "所得税", "年調過不足額", "住民税", "控除", "総控除額", "差引支給額", "速払金",
+            // 2026年4月から（先方の賃金台帳Excelにはない項目のため、最後に追加）
+            "子ども・子育て支援金",
         ];
 
         public static object?[] LedgerCsvRow(LedgerMonth s) =>
@@ -129,6 +132,7 @@ namespace StaffNavi.Services
             s.LateEarlyDeduction, s.AbsenceDeduction, s.LeavePay, s.LeaveDeduction, s.OtherTaxable, s.OtherNonTaxable, s.TaxablePay, s.NonTaxablePay, s.GrossPay,
             s.EmploymentInsuranceBase, s.Dependents, s.HealthInsurance, s.CareInsurance, s.Pension, s.PensionFund, s.EmploymentInsurance, s.SocialInsuranceTotal,
             s.TaxableAmount, s.IncomeTax, s.YearEndAdjustment, s.ResidentTax, s.OtherDeduction, s.TotalDeduction, s.NetPay, s.AdvancePayment,
+            s.ChildSupport,
         ];
 
         /// <summary>

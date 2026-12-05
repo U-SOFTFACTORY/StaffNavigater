@@ -19,7 +19,12 @@
             <form method="post" asp-page-handler="Upload" enctype="multipart/form-data">
                 <div class="mb-3">
                     <input class="form-control form-control-lg" type="file" name="file" accept=".csv" required />
-                    <div class="form-text">タイムシート／スタッフ全データ／給与計算書のCSVを、1行目の項目名から自動で判別します。スタッフナビゲーターから出力したままの形式（Shift_JIS）で取り込めます（20MBまで）。</div>
+                    <div class="form-text">タイムシート／スタッフ全データ／給与計算書／入力結果一覧／月別社会保険料一覧のCSVを、1行目の項目名から自動で判別します。スタッフナビゲーターから出力したままの形式（Shift_JIS）で取り込めます（20MBまで）。</div>
+                </div>
+                <div class="mb-3" style="max-width: 320px">
+                    <label class="form-label small">支給月（月別社会保険料一覧のみ）</label>
+                    <input class="form-control" type="month" name="month" />
+                    <div class="form-text">月別社会保険料一覧CSVには年月の項目がないため、どの支給月の保険料かを選びます（ファイル名に「2026年11月」のように年月があれば省略できます）。</div>
                 </div>
                 <button class="btn btn-primary px-4" type="submit">@Icons.Svg("upload", 16) 読み込んで内容を確認</button>
             </form>
@@ -32,6 +37,8 @@
                         <li><a asp-page-handler="Sample" asp-route-kind="timesheet">@Icons.Svg("download", 14) @DemoSeeder.SampleTimesheetFileName</a>　<span class="text-muted">10月から始まったSSの受注（A勤・B勤）。取り込むと10月の勤務表に追加されます</span></li>
                         <li><a asp-page-handler="Sample" asp-route-kind="payroll">@Icons.Svg("download", 14) @DemoSeeder.SamplePayrollFileName</a>　<span class="text-muted">10月就業分の給与計算書。取り込むと賃金台帳の11月が「試算」から「確定」になります</span></li>
                         <li><a asp-page-handler="Sample" asp-route-kind="staff">@Icons.Svg("download", 14) staff 全データ_サンプル.csv</a>　<span class="text-muted">スタッフ全データ（202項目）</span></li>
+                        <li><a asp-page-handler="Sample" asp-route-kind="conditions">@Icons.Svg("download", 14) @DemoSeeder.SampleConditionsFileName</a>　<span class="text-muted">10月締めの入力結果一覧（単価・時間の端数処理）。横浜港北セルフSSの受注を含みます</span></li>
+                        <li><a asp-page-handler="Sample" asp-route-kind="insurance">@Icons.Svg("download", 14) @DemoSeeder.SampleInsuranceFileName</a>　<span class="text-muted">11月支給分の月別社会保険料一覧（ファイル名から支給月を判別します）</span></li>
                     </ul>
                 </div>
             </div>
@@ -47,6 +54,12 @@
             <p class="small text-muted mb-3">うち、@string.Join("、", CsvImportService.StaffHeaders) を使用します。</p>
             <h3 class="h6 fw-bold">@Icons.Svg("ledger", 16, "blue") 給与計算書（76項目・支給月ごと）</h3>
             <p class="small text-muted mb-3">ｽﾀｯﾌ番号、ｽﾀｯﾌ氏名、出勤日数…基本時間…総支給額…差引支給額、支払日、支払方法。賃金台帳の確定値として使用します。</p>
+            <h3 class="h6 fw-bold">@Icons.Svg("yen", 16, "blue") 入力結果一覧（受注引当ごとの計算条件）</h3>
+            <p class="small text-muted mb-1">給与管理｜入力結果一覧CSV出力。出力レイアウトで @string.Join("、", CsvImportService.ConditionHeaders) を選んで出力します。</p>
+            <p class="small mb-3">スタッフナビゲーターと同じ単価（割増後）・時間の端数処理で賃金を計算します。割増率・計算単位を本システムで二重に設定する必要はありません。</p>
+            <h3 class="h6 fw-bold">@Icons.Svg("shield", 16, "blue") 月別社会保険料一覧（支給月ごと）</h3>
+            <p class="small text-muted mb-1">給与管理｜月別社会保険料一覧のCSV（@(CsvImportService.InsuranceHeaders.Length)項目）。</p>
+            <p class="small mb-3">スタッフナビゲーターで実際に控除した社会保険料を賃金台帳に使い、本システムのマスタ（料率・等級）で計算した額と照合します。</p>
             <div class="note-box">
                 @Icons.Svg("shield", 18)
                 <div>取り込んだデータは原本として保持し、変更しません。補正は補正履歴として別に記録されます。</div>
@@ -68,7 +81,7 @@
                     <tr>
                         <td class="text-nowrap">@Fmt.DateTime(b.ImportedAt)</td>
                         <td><span class="pill @b.Kind.Pill()">@b.Kind.Label()</span></td>
-                        <td class="text-nowrap">@(b.TargetMonth != null ? Fmt.Month(b.TargetMonth) + (b.Kind == ImportKind.Payroll ? "支給" : "") : "-")</td>
+                        <td class="text-nowrap">@(b.TargetMonth != null ? Fmt.Month(b.TargetMonth) + b.Kind.MonthSuffix() : "-")</td>
                         <td class="small">@(b.OrderNos.Count > 0 ? $"{b.OrderNos.Count}件" : "")</td>
                         <td>@b.FileName</td>
                         <td class="num">@b.RowCount</td>

@@ -27,6 +27,10 @@ namespace StaffNavi.Models
         Attendance,
         Staff,
         Payroll,
+        /// <summary>入力結果一覧CSV（受注引当ごとの単価・時間の端数処理）</summary>
+        Conditions,
+        /// <summary>月別社会保険料一覧CSV</summary>
+        Insurance,
     }
 
     public static class DayKindExtensions
@@ -85,13 +89,20 @@ namespace StaffNavi.Models
         {
             ImportKind.Attendance => "タイムシート",
             ImportKind.Staff => "スタッフ情報",
+            ImportKind.Conditions => "入力結果一覧",
+            ImportKind.Insurance => "月別社会保険料一覧",
             _ => "給与計算書",
         };
+
+        /// <summary>対象月の後ろに付ける文字（給与計算書・月別社会保険料一覧は支給月）</summary>
+        public static string MonthSuffix(this ImportKind kind) => kind is ImportKind.Payroll or ImportKind.Insurance ? "支給" : "";
 
         public static string Pill(this ImportKind kind) => kind switch
         {
             ImportKind.Attendance => "pill-blue",
             ImportKind.Payroll => "pill-green",
+            ImportKind.Conditions => "pill-purple",
+            ImportKind.Insurance => "pill-orange",
             _ => "pill-gray",
         };
     }
@@ -118,6 +129,8 @@ namespace StaffNavi.Models
         public int PensionGrade { get; set; }
         public bool CareInsured { get; set; }
         public bool EmploymentInsured { get; set; }
+        /// <summary>健康保険料率の都道府県（スタッフ全データの「保険料率」。例：東京 → 東京都）</summary>
+        public string InsurancePrefecture { get; set; } = "";
         /// <summary>税区分（甲欄／乙欄）</summary>
         public string TaxCategory { get; set; } = "";
         public int Dependents { get; set; }
@@ -169,6 +182,10 @@ namespace StaffNavi.Models
 
         [JsonIgnore]
         public string ShiftLabel => $"{Fmt.Clock(ShiftStart)}-{Fmt.Clock(ShiftEnd)}";
+
+        /// <summary>就業先の都道府県（所在地から判断。最低賃金の判定に使う）</summary>
+        [JsonIgnore]
+        public string? Prefecture => MasterData.FindPrefecture(Address);
     }
 
     /// <summary>
@@ -252,6 +269,8 @@ namespace StaffNavi.Models
         public List<AttendanceRecord> Records { get; set; } = [];
         public List<StaffMember> Staff { get; set; } = [];
         public List<PayrollRecord> Payroll { get; set; } = [];
+        public List<PayCondition> Conditions { get; set; } = [];
+        public List<InsuranceRecord> Insurance { get; set; } = [];
         public List<ImportIssue> Issues { get; set; } = [];
     }
 
@@ -281,6 +300,8 @@ namespace StaffNavi.Models
         {
             ImportKind.Attendance => Data.Records.Count,
             ImportKind.Payroll => Data.Payroll.Count,
+            ImportKind.Conditions => Data.Conditions.Count,
+            ImportKind.Insurance => Data.Insurance.Count,
             _ => Data.Staff.Count,
         };
 
@@ -319,23 +340,68 @@ namespace StaffNavi.Models
         public string Message { get; set; } = "";
     }
 
-    /// <summary>計算設定（給与計算書が未取込の月の試算に使う）</summary>
+    /// <summary>時間の端数処理</summary>
+    public enum RoundingMode
+    {
+        /// <summary>切り捨て</summary>
+        Floor,
+        /// <summary>四捨五入（単位の半分以上を切り上げ）</summary>
+        Round,
+        /// <summary>切り上げ</summary>
+        Ceiling,
+    }
+
+    public static class RoundingModeExtensions
+    {
+        public static string Label(this RoundingMode mode) => mode switch
+        {
+            RoundingMode.Round => "四捨五入",
+            RoundingMode.Ceiling => "切り上げ",
+            _ => "切り捨て",
+        };
+    }
+
+    /// <summary>時間の端数処理を行う単位</summary>
+    public enum RoundingTarget
+    {
+        /// <summary>1日ごと（区分ごと）</summary>
+        Day,
+        /// <summary>1か月の合計（区分ごと）</summary>
+        Month,
+    }
+
+    /// <summary>計算設定（本システムでの賃金計算に使う。保険料率・最低賃金はマスタの値を使う）</summary>
     public class LaborSettings
     {
         public string CompanyName { get; set; } = "株式会社サンプルエナジー";
         /// <summary>給与の支払日（締日は末日、支払いは翌月のこの日。土日の場合は直前の平日）</summary>
         public int PayDayOfMonth { get; set; } = 25;
+
+        /// <summary>計算単位（分）。1＝1分単位（端数処理なし）</summary>
+        public int RoundingUnit { get; set; } = 1;
+        public RoundingMode RoundingMode { get; set; } = RoundingMode.Floor;
+        public RoundingTarget RoundingTarget { get; set; } = RoundingTarget.Month;
+
+        /// <summary>普通残の支給率（1＋割増率。例：1.25）</summary>
         public decimal OvertimeRate { get; set; } = 1.25m;
+        /// <summary>月60時間を超える時間外の支給率（例：1.50）</summary>
+        public decimal Over60Rate { get; set; } = 1.50m;
+        /// <summary>休出の支給率（例：1.35）</summary>
         public decimal HolidayRate { get; set; } = 1.35m;
+        /// <summary>深夜の割増率（例：0.25。深夜＝1＋割増率、深夜残＝普通残＋割増率）</summary>
         public decimal NightRate { get; set; } = 0.25m;
-        /// <summary>健康保険料率（本人負担。標準報酬月額に乗じる）</summary>
-        public decimal HealthInsuranceRate { get; set; } = 0.0504m;
-        /// <summary>介護保険料率（本人負担。スタッフ情報の介護保険が「対象」の人）</summary>
-        public decimal CareInsuranceRate { get; set; } = 0.0081m;
-        public decimal PensionRate { get; set; } = 0.0915m;
-        public decimal EmploymentInsuranceRate { get; set; } = 0.005m;
+
         public decimal IncomeTaxRate { get; set; } = 0.03063m;
         /// <summary>乙欄の所得税率（簡易）</summary>
         public decimal IncomeTaxRateOtsu { get; set; } = 0.1021m;
+        /// <summary>スタッフ情報に保険料率（都道府県）がない場合の健康保険の都道府県</summary>
+        public string DefaultInsurancePrefecture { get; set; } = "東京都";
+
+        /// <summary>要確認：受注の単価が就業先の都道府県の最低賃金を下回る</summary>
+        public bool CheckMinimumWage { get; set; } = true;
+        /// <summary>要確認：社会保険の加入状況と月の労働時間が合わない</summary>
+        public bool CheckSocialInsurance { get; set; } = true;
+        /// <summary>社会保険の確認に使う月の労働時間（時間）</summary>
+        public int SocialInsuranceHours { get; set; } = 88;
     }
 }

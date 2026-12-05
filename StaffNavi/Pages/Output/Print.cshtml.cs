@@ -25,6 +25,10 @@ namespace StaffNavi.Pages.Output
         [BindProperty(SupportsGet = true)]
         public bool Mark { get; set; } = true;
 
+        /// <summary>賃金台帳の作成元（payroll：給与計算書CSV、それ以外：本システムの計算）</summary>
+        [BindProperty(SupportsGet = true)]
+        public string? Source { get; set; }
+
         public string DocumentTitle { get; private set; } = "";
         public LaborSettings Settings { get; private set; } = new();
         public MonthView? View { get; private set; }
@@ -51,7 +55,7 @@ namespace StaffNavi.Pages.Output
                 var year = Year ?? labor.GetYears().FirstOrDefault();
                 Year = year;
                 period = $"{year}年";
-                var book = labor.GetLedgerBook(year, string.IsNullOrEmpty(Emp) ? null : Emp);
+                var book = labor.GetLedgerBook(year, string.IsNullOrEmpty(Emp) ? null : Emp, Source == "payroll" ? LedgerSource.Payroll : LedgerSource.Calculated);
                 var workplaces = labor.GetStaffWorkplaces();
                 Ledgers = repo.GetStaff()
                     .Where(s => book.ContainsKey(s.EmployeeNo))

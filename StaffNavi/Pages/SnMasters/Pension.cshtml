@@ -1,0 +1,56 @@
+@page
+@inject LaborRepository Repo
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "Pension";
+    var all = Repo.GetInsuranceRates().OrderByDescending(r => r.FiscalYear).ToList();
+    var rates = all[0];
+    var half = rates.PensionRate / 2;
+}
+
+<div class="sn-win narrow">
+    <div class="sn-titlebar"><span>厚生年金マスタ [最終更新日時 @rates.ApplyFrom.AddDays(-20).ToString("yyyy/MM/dd") 10:00:00 最終更新担当者 アップデート]</span><span class="sn-x">✕</span></div>
+    <div class="sn-toolbar">
+        <span>適用開始日:</span><select class="sn-in w8 sn-calc"><option>2020/09/01</option></select>
+        <span class="ms-auto">適用開始日追加日:</span><input class="sn-in w8" readonly />
+        <button class="sn-btn" type="button" data-sn-save>OK</button>
+    </div>
+    <div class="sn-body">
+        <div class="sn-cols">
+            <div class="sn-right">
+                <div class="sn-scroll" style="height: 520px">
+                    <table class="sn-grid sn-calc">
+                        <thead>
+                            <tr><th>等級</th><th colspan="3">報酬月額</th><th colspan="2">厚生年金保険料</th><th colspan="3">端数プレビュー</th></tr>
+                            <tr><th class="key">級</th><th>標準</th><th>以上</th><th>未満</th><th>被保険者</th><th>事業主</th><th>被保険者</th><th>事業主</th><th>合計</th></tr>
+                        </thead>
+                        <tbody>
+                            @for (var g = 1; g <= 32; g++)
+                            {
+                                var h = g + 3;
+                                var std = StandardRemuneration.Pension(g);
+                                var lower = g == 1 ? 0 : (StandardRemuneration.Health(h - 1) + std) / 2;
+                                var upper = g == 32 ? (int?)null : (std + StandardRemuneration.Health(h + 1)) / 2;
+                                var raw = std * half;
+                                <tr class="@(g == 1 ? "sel" : "")">
+                                    <td class="num">@g</td><td class="num">@Fmt.Yen(std)</td><td class="num">@Fmt.Yen(lower)</td><td class="num">@(upper != null ? Fmt.Yen(upper.Value) : "")</td>
+                                    <td class="num">@Fmt.Yen(raw)</td><td class="num">@Fmt.Yen(raw)</td>
+                                    <td class="num">@Fmt.Yen(WageCalculator.InsuranceRound(raw))</td><td class="num">@Fmt.Yen(raw * 2 - WageCalculator.InsuranceRound(raw))</td><td class="num">@Fmt.Yen(raw * 2)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="d-flex flex-column gap-1">
+                <button class="sn-btn" type="button">保険料計算</button>
+                <button class="sn-btn mt-3" type="button" data-sn-save>追加</button>
+                <button class="sn-btn" type="button" data-sn-save>削除</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Notes {
+    <div class="small text-muted mt-2">厚生年金保険料率（@((rates.PensionRate * 100).ToString("0.###"))%、労使折半）は2017年9月から固定です。標準報酬月額の上限・下限の改定時に、等級の追加・変更を行います。</div>
+}

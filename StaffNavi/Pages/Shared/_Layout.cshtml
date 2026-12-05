@@ -60,6 +60,7 @@
                 }
             </nav>
             <div class="side-bottom">
+                <a class="side-link @(nav == "masters" ? "active" : "")" asp-page="/SnMasters/Index">@Icons.Svg("database")<span>マスタ管理</span></a>
                 <a class="side-link @(nav == "settings" ? "active" : "")" asp-page="/Settings/Index">@Icons.Svg("settings")<span>設定</span></a>
                 <a class="side-link @(nav == "guide" ? "active" : "")" asp-page="/Guide">@Icons.Svg("help")<span>操作ガイド</span></a>
             </div>

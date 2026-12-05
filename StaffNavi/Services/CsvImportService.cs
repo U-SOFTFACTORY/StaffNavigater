@@ -9,7 +9,7 @@ namespace StaffNavi.Services
     /// スタッフナビゲーターから手動出力したCSVの読込・検証・取込。
     /// 形式は先方から提供された実データ（タイムシートA勤.csv／staff 全データ.csv／26.10支給給与計算書.csv）に合わせている。
     /// </summary>
-    public class CsvImportService(LaborRepository repo)
+    public partial class CsvImportService(LaborRepository repo)
     {
         /// <summary>タイムシートCSV（受注ごとの日別実績）</summary>
         public static readonly string[] TimesheetHeaders = ["スタッフ番号", "受注番号", "就業日", "就業データ番号", "出欠状況", "始業時刻", "終業時刻", "休憩時間"];
@@ -19,14 +19,14 @@ namespace StaffNavi.Services
         [
             "ｽﾀｯﾌ番号", "ｽﾀｯﾌ区分", "氏名(ｶﾅ)", "氏名(漢字)", "性別", "生年月日", "入社日", "退職", "退職日", "雇用形態",
             "厚生年金加入状況", "厚生年金等級", "健康保険加入状況", "健康保険等級", "介護保険", "雇用保険加入状況",
-            "税区分", "扶養家族人数", "住民税(7月以降)", "１日あたり有給時間",
+            "保険料率", "税区分", "扶養家族人数", "住民税(7月以降)", "１日あたり有給時間",
         ];
 
         private static readonly string[] RequiredStaffHeaders = ["ｽﾀｯﾌ番号", "氏名(漢字)"];
 
         private static readonly string[] DateFormats = ["yyyy/M/d", "yyyy-M-d", "yyyyMMdd"];
 
-        public PendingImport Parse(string fileName, byte[] bytes, string user)
+        public PendingImport Parse(string fileName, byte[] bytes, string user, string? month = null)
         {
             var (text, encoding) = Decode(bytes);
             var pending = new PendingImport
@@ -46,7 +46,19 @@ namespace StaffNavi.Services
             }
 
             var header = rows[0].Select(h => h.Trim()).ToList();
-            if (header.Contains("就業日") && header.Contains("受注番号"))
+            var normalized = header.Select(SnKey).ToList();
+            // 入力結果一覧CSVにも「就業日」「受注番号」があるため、タイムシートより先に判別する
+            if (normalized.Contains(SnKey("締日")) && (normalized.Contains(SnKey("単価－基本")) || normalized.Contains(SnKey("単位時間端数"))))
+            {
+                pending.Kind = ImportKind.Conditions;
+                ParseConditions(pending, normalized, rows);
+            }
+            else if (normalized.Contains(SnKey("本人－健康保険")))
+            {
+                pending.Kind = ImportKind.Insurance;
+                ParseInsurance(pending, normalized, rows, month);
+            }
+            else if (header.Contains("就業日") && header.Contains("受注番号"))
             {
                 pending.Kind = ImportKind.Attendance;
                 ParseTimesheet(pending, header, rows);
@@ -63,7 +75,7 @@ namespace StaffNavi.Services
             }
             else
             {
-                AddIssue(pending, 1, ImportIssue.Error, "CSVの形式を判別できません。スタッフナビゲーターから出力したタイムシート／スタッフ全データ／給与計算書のCSVを選択してください（1行目に項目名が必要です）。");
+                AddIssue(pending, 1, ImportIssue.Error, "CSVの形式を判別できません。スタッフナビゲーターから出力したタイムシート／スタッフ全データ／給与計算書／入力結果一覧／月別社会保険料一覧のCSVを選択してください（1行目に項目名が必要です）。");
                 return pending;
             }
 
@@ -97,8 +109,12 @@ namespace StaffNavi.Services
                 WarningCount = pending.WarningCount,
             };
             repo.AddBatch(batch, pending.Data);
-            var target = batch.TargetMonth == null ? "" :
-                batch.Kind == ImportKind.Payroll ? $"支給月：{Fmt.Month(batch.TargetMonth)}、" : $"就業月：{Fmt.Month(batch.TargetMonth)}、受注{batch.OrderNos.Count}件、";
+            var target = batch.TargetMonth == null ? "" : batch.Kind switch
+            {
+                ImportKind.Payroll or ImportKind.Insurance => $"支給月：{Fmt.Month(batch.TargetMonth)}、",
+                ImportKind.Conditions => $"締日の月：{Fmt.Month(batch.TargetMonth)}、",
+                _ => $"就業月：{Fmt.Month(batch.TargetMonth)}、受注{batch.OrderNos.Count}件、",
+            };
             repo.AddLog(user, "CSV取込", $"{batch.Kind.Label()}CSV「{batch.FileName}」を取り込みました（{target}{batch.RowCount}件、警告{batch.WarningCount}件）", now);
             return batch;
         }
@@ -300,6 +316,7 @@ namespace StaffNavi.Services
                     HealthGrade = Int("健康保険等級"),
                     CareInsured = Get("介護保険") == "対象",
                     EmploymentInsured = Get("雇用保険加入状況") == "加入済",
+                    InsurancePrefecture = MasterData.FindPrefecture(Get("保険料率")) ?? "",
                     TaxCategory = Get("税区分"),
                     Dependents = Int("扶養家族人数"),
                     ResidentTax = Int("住民税(7月以降)"),

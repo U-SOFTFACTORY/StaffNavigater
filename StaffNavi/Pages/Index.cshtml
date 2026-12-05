@@ -51,7 +51,7 @@
             <span class="kpi-icon red">@Icons.Svg("alert", 28)</span>
             <div>
                 <div class="kpi-label">要確認データ</div>
-                <div class="kpi-value">@Model.Alerts.Count<small>件</small></div>
+                <div class="kpi-value">@(Model.Alerts.Count + Model.MonthAlerts.Count)<small>件</small></div>
                 <a class="kpi-note" href="#alerts">内容を確認 →</a>
             </div>
         </div>
@@ -70,7 +70,7 @@
                 </a>
                 <a class="tile" asp-page="/Ledger/Index">
                     <span class="tile-head">@Icons.Svg("ledger", 22, "blue") 賃金台帳</span>
-                    <span class="tile-sub">給与計算書から1年分を自動作成</span>
+                    <span class="tile-sub">補正・修正後のデータで1年分を作成</span>
                 </a>
                 <a class="tile" asp-page="/Corrections/Index">
                     <span class="tile-head">@Icons.Svg("history", 22, "purple") 補正履歴</span>
@@ -96,7 +96,7 @@
         <h2>要確認データ @(latest != null ? $"（{Fmt.Month(latest.Month)}）" : "")</h2>
         <a class="more" asp-page="/Timesheet/Index">勤務表を開く →</a>
     </div>
-    @if (Model.Alerts.Count == 0)
+    @if (Model.Alerts.Count + Model.MonthAlerts.Count == 0)
     {
         <p class="text-muted mb-0">@Icons.Svg("check-circle", 18) 要確認データはありません。</p>
     }
@@ -108,6 +108,19 @@
                     <tr><th>スタッフ名</th><th>受注（就業先・勤務帯）</th><th>就業日</th><th>勤務内容</th><th>確認内容</th><th></th></tr>
                 </thead>
                 <tbody>
+                    @foreach (var (staff, message) in Model.MonthAlerts)
+                    {
+                        <tr>
+                            <td>@staff.Staff.Name</td>
+                            <td>@string.Join("／", staff.Workplaces)</td>
+                            <td><span class="pill pill-gray">月単位</span></td>
+                            <td>労働時間 @Fmt.Hours(staff.Summary.WorkMinutes)</td>
+                            <td><span class="pill pill-red me-1 text-wrap text-start">@message</span></td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-outline-primary" asp-page="/Timesheet/Index" asp-route-month="@latest!.Month" asp-route-emp="@staff.Staff.EmployeeNo" asp-fragment="wages">確認</a>
+                            </td>
+                        </tr>
+                    }
                     @foreach (var (staff, sheet, day) in Model.Alerts)
                     {
                         <tr>

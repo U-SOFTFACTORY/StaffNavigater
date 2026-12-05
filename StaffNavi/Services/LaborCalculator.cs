@@ -139,26 +139,31 @@ namespace StaffNavi.Services
         }
 
         /// <summary>
-        /// 給与計算書が未取込の月の試算（デモ用の簡易計算）。単価・交通費は受注ごと、社会保険料は等級の標準報酬月額×料率で求める。
+        /// 本システムでの賃金台帳の計算。支給額は勤務表（補正後）から計算した賃金（手で修正した項目は修正後の額）、
+        /// 社会保険料は等級の標準報酬月額×マスタの保険料率（健康保険は都道府県別・支給日の年度）で求める。
+        /// 支給月の月別社会保険料一覧（スタッフナビゲーター）を取り込んでいる場合は、社会保険料はその金額（実際に控除した額）を使う（useImportedInsurance = false でマスタの計算額）。
         /// </summary>
-        public static LedgerMonth Estimate(StaffMonth staffMonth, LaborSettings settings, DateOnly payDate, DateOnly periodStart, DateOnly periodEnd)
+        public static LedgerMonth Estimate(StaffMonth staffMonth, MonthView view, bool useImportedInsurance = true)
         {
             var staff = staffMonth.Staff;
-            var sum = staffMonth.Summary;
-            var ledger = LedgerMonth.FromSummary(staff, sum, payDate, periodStart, periodEnd);
+            var settings = view.Settings;
+            var wages = staffMonth.Wages;
+            var ledger = LedgerMonth.FromSummary(staff, staffMonth.Summary, view.PayDate, view.FirstDay, view.LastDay);
             ledger.IsEstimate = true;
-            foreach (var sheet in staffMonth.Sheets)
-            {
-                decimal wage = sheet.Order.HourlyWage;
-                var s = sheet.Summary;
-                ledger.BasicPay += Floor(s.BasicMinutes / 60m * wage);
-                ledger.OvertimePay += Floor(s.OvertimeMinutes / 60m * wage * settings.OvertimeRate);
-                ledger.NightPay += Floor(s.NightMinutes / 60m * wage * (1 + settings.NightRate));
-                ledger.NightOvertimePay += Floor(s.NightOvertimeMinutes / 60m * wage * (settings.OvertimeRate + settings.NightRate));
-                ledger.HolidayPay += Floor(s.HolidayMinutes / 60m * wage * settings.HolidayRate);
-                ledger.PaidLeavePay += Floor(s.PaidLeaveMinutes / 60m * wage);
-                ledger.CommuteNonTaxable += (long)s.AttendanceDays * sheet.Order.CommutePerDay;
-            }
+            ledger.AdjustmentCount = wages.Adjustments.Count;
+            // 時間は計算単位で端数処理した値（賃金の計算に使った時間）
+            ledger.BasicMinutes = wages.Minutes(l => l.BasicMinutes);
+            ledger.OvertimeMinutes = wages.Minutes(l => l.OvertimeMinutes);
+            ledger.NightMinutes = wages.Minutes(l => l.NightMinutes);
+            ledger.NightOvertimeMinutes = wages.Minutes(l => l.NightOvertimeMinutes);
+            ledger.HolidayMinutes = wages.Minutes(l => l.HolidayMinutes);
+            ledger.BasicPay = wages.Final(WageItem.Basic);
+            ledger.OvertimePay = wages.Final(WageItem.Overtime);
+            ledger.NightPay = wages.Final(WageItem.Night);
+            ledger.NightOvertimePay = wages.Final(WageItem.NightOvertime);
+            ledger.HolidayPay = wages.Final(WageItem.Holiday);
+            ledger.PaidLeavePay = wages.Final(WageItem.PaidLeave);
+            ledger.CommuteNonTaxable = wages.Final(WageItem.Commute);
             ledger.TaxablePay = ledger.BasicPay + ledger.OvertimePay + ledger.NightPay + ledger.NightOvertimePay + ledger.HolidayPay + ledger.PaidLeavePay;
             ledger.NonTaxablePay = ledger.CommuteNonTaxable;
             ledger.GrossPay = ledger.TaxablePay + ledger.NonTaxablePay;
@@ -167,18 +172,38 @@ namespace StaffNavi.Services
                 return ledger;
             }
             ledger.EmploymentInsuranceBase = ledger.GrossPay;
-            if (staff.HealthInsured)
+            var rates = view.Masters.RatesFor(view.PayDate);
+            var prefecture = staff.InsurancePrefecture != "" ? staff.InsurancePrefecture : settings.DefaultInsurancePrefecture;
+            ledger.InsurancePrefecture = prefecture;
+            ledger.InsuranceYear = rates?.FiscalYear;
+            if (rates != null)
             {
-                var standard = StandardRemuneration.Health(staff.HealthGrade);
-                ledger.HealthInsurance = Round(standard * settings.HealthInsuranceRate);
-                ledger.CareInsurance = staff.CareInsured ? Round(standard * settings.CareInsuranceRate) : 0;
+                if (staff.HealthInsured)
+                {
+                    decimal standard = StandardRemuneration.Health(staff.HealthGrade);
+                    ledger.HealthInsurance = WageCalculator.InsuranceRound(standard * rates.HealthRates.GetValueOrDefault(prefecture) / 2);
+                    ledger.CareInsurance = staff.CareInsured ? WageCalculator.InsuranceRound(standard * rates.CareRate / 2) : 0;
+                    ledger.ChildSupport = WageCalculator.InsuranceRound(standard * rates.ChildSupportRate / 2);
+                }
+                if (staff.PensionInsured)
+                {
+                    ledger.Pension = WageCalculator.InsuranceRound(StandardRemuneration.Pension(staff.PensionGrade) * rates.PensionRate / 2);
+                }
+                ledger.EmploymentInsurance = staff.EmploymentInsured ? WageCalculator.InsuranceRound(ledger.GrossPay * rates.EmploymentRate) : 0;
             }
-            if (staff.PensionInsured)
+            if (useImportedInsurance && view.Insurance?.GetValueOrDefault(staff.EmployeeNo) is { } imported)
             {
-                ledger.Pension = Round(StandardRemuneration.Pension(staff.PensionGrade) * settings.PensionRate);
+                ledger.CalculatedInsuranceTotal = ledger.HealthInsurance + ledger.CareInsurance + ledger.ChildSupport + ledger.Pension + ledger.EmploymentInsurance;
+                // 月別社会保険料一覧の健康保険は子ども・子育て支援金を含む想定（実データで要確認）。台帳では支援金の行を分けて表示する
+                ledger.ChildSupport = Math.Min(ledger.ChildSupport, imported.Health);
+                ledger.HealthInsurance = imported.Health - ledger.ChildSupport;
+                ledger.CareInsurance = imported.Care;
+                ledger.Pension = imported.Pension;
+                ledger.PensionFund = imported.PensionFund;
+                ledger.EmploymentInsurance = imported.Employment;
+                ledger.InsuranceSource = "月別社会保険料一覧";
             }
-            ledger.EmploymentInsurance = staff.EmploymentInsured ? Floor(ledger.GrossPay * settings.EmploymentInsuranceRate) : 0;
-            ledger.SocialInsuranceTotal = ledger.HealthInsurance + ledger.CareInsurance + ledger.Pension + ledger.EmploymentInsurance;
+            ledger.SocialInsuranceTotal = ledger.HealthInsurance + ledger.CareInsurance + ledger.ChildSupport + ledger.Pension + ledger.PensionFund + ledger.EmploymentInsurance;
             ledger.TaxableAmount = Math.Max(0, ledger.TaxablePay - ledger.SocialInsuranceTotal);
             ledger.IncomeTax = staff.TaxCategory == "乙欄"
                 ? Floor(ledger.TaxableAmount * settings.IncomeTaxRateOtsu)

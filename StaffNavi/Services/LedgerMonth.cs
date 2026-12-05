@@ -21,6 +21,17 @@ namespace StaffNavi.Services
         /// <summary>元データ（取込ファイル名）</summary>
         public string Source { get; set; } = "";
         public int CorrectionCount { get; set; }
+        /// <summary>賃金を手で修正した項目の数（本システムの計算のみ）</summary>
+        public int AdjustmentCount { get; set; }
+        /// <summary>健康保険料率の都道府県・年度（本システムの計算のみ）</summary>
+        public string? InsurancePrefecture { get; set; }
+        public int? InsuranceYear { get; set; }
+        /// <summary>参考：給与計算書（スタッフナビゲーター）の差引支給額（本システムの計算との比較用）</summary>
+        public long? PayrollNetPay { get; set; }
+        /// <summary>社会保険料の出所（月別社会保険料一覧を使った場合。null はマスタで計算）</summary>
+        public string? InsuranceSource { get; set; }
+        /// <summary>月別社会保険料一覧を使った場合の、マスタで計算した社会保険料の合計（比較用）</summary>
+        public long? CalculatedInsuranceTotal { get; set; }
 
         public decimal WorkDays { get; set; }
         public decimal AbsenceDays { get; set; }
@@ -63,6 +74,8 @@ namespace StaffNavi.Services
         public int Dependents { get; set; }
         public long HealthInsurance { get; set; }
         public long CareInsurance { get; set; }
+        /// <summary>子ども・子育て支援金（2026年4月～。健康保険料とあわせて徴収）</summary>
+        public long ChildSupport { get; set; }
         public long Pension { get; set; }
         public long PensionFund { get; set; }
         public long EmploymentInsurance { get; set; }

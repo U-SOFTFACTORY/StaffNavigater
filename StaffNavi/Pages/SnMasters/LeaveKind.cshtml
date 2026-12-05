@@ -1,0 +1,36 @@
+@page
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "LeaveKind";
+    (string Name, string Short, bool Paid)[] rows = [("特別休暇", "特休", true), ("休暇2", "休2", false), ("休暇3", "休3", false), ("休暇4", "休4", false)];
+}
+
+<div class="sn-win small">
+    <div class="sn-titlebar"><span>休暇区分マスタ登録</span><span class="sn-x">✕</span></div>
+    <div class="sn-body">
+        <div class="mb-2">タイムシートの休暇区分を追加します。</div>
+        <fieldset class="sn-group white">
+            <table class="sn-grid" style="background: transparent">
+                <thead><tr><th>No.</th><th>名称</th><th>略称</th><th>給与有無</th><th>出勤率計算</th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < rows.Length; i++)
+                    {
+                        var r = rows[i];
+                        <tr>
+                            <td class="num">@(i + 1)</td>
+                            <td><input class="sn-in w8" value="@r.Name" /></td>
+                            <td><input class="sn-in w4" value="@r.Short" /></td>
+                            <td class="sn-calc"><label class="sn-chk me-2"><input type="radio" name="p@(i)" checked="@r.Paid" />有給</label><label class="sn-chk"><input type="radio" name="p@(i)" checked="@(!r.Paid)" />無給</label></td>
+                            <td><label class="sn-chk"><input type="checkbox" />含める</label></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </fieldset>
+    </div>
+    <div class="sn-foot"><button class="sn-btn" type="button" data-sn-save>OK</button><button class="sn-btn" type="button">キャンセル</button></div>
+</div>
+
+@section Notes {
+    <div class="small text-muted mt-2">タイムシートの出欠「特休」「休２」〜「休４」を有給（賃金を支払う）として扱うか、無給とするかを決めます。有給・欠勤・半給は固定の区分です。</div>
+}

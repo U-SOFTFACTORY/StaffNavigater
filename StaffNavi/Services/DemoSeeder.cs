@@ -36,18 +36,18 @@ namespace StaffNavi.Services
             const int h = 60;
             return
             [
-                O("21053101", "セルフ多摩中央SS A勤", ClientA, "セルフ多摩中央SS", "東京都多摩市中央台1-2-3", "東京", Job, "A勤", 6 * h + 30, 16 * h, 480, 1225, 520),
-                O("21053102", "セルフ多摩中央SS B勤", ClientA, "セルフ多摩中央SS", "東京都多摩市中央台1-2-3", "東京", Job, "B勤", 12 * h, 21 * h + 30, 480, 1225, 520),
-                O("21053103", "セルフ多摩中央SS 夜間", ClientA, "セルフ多摩中央SS", "東京都多摩市中央台1-2-3", "東京", JobNight, "夜間", 22 * h, 32 * h, 420, 1225, 520),
-                O("21071201", "府中東SS 夜間", ClientA, "府中東SS", "東京都府中市東町4-5-6", "東京", JobNight, "夜間", 20 * h, 32 * h, 480, 1250, 438),
-                O("21071202", "府中東SS 日勤", ClientA, "府中東SS", "東京都府中市東町4-5-6", "東京", Job, "日勤", 8 * h, 17 * h, 480, 1250, 438),
-                O("21088401", "町田南セルフSS A勤", ClientB, "町田南セルフSS", "東京都町田市南が丘7-8", "東京", Job, "A勤", 7 * h, 16 * h, 480, 1200, 600),
-                O("21088402", "町田南セルフSS B勤", ClientB, "町田南セルフSS", "東京都町田市南が丘7-8", "東京", Job, "B勤", 13 * h, 22 * h, 480, 1200, 600),
-                O("21090501", "川崎北SS 日勤", ClientC, "川崎北SS", "神奈川県川崎市北区北町9-10", "神奈川", Job, "日勤", 9 * h, 18 * h, 480, 1180, 480),
-                O("21090502", "川崎北SS 夜間", ClientC, "川崎北SS", "神奈川県川崎市北区北町9-10", "神奈川", JobNight, "夜間", 22 * h, 31 * h, 480, 1180, 480),
-                O("21102301", "八王子西SS 夜間", ClientA, "八王子西SS", "東京都八王子市西原11-12", "東京", JobNight, "夜間", 22 * h, 32 * h, 420, 1225, 584),
-                O("21115501", "横浜港北セルフSS A勤", ClientC, "横浜港北セルフSS", "神奈川県横浜市港北区新町13-14", "神奈川", Job, "A勤", 6 * h, 15 * h, 480, 1210, 450),
-                O("21115502", "横浜港北セルフSS B勤", ClientC, "横浜港北セルフSS", "神奈川県横浜市港北区新町13-14", "神奈川", Job, "B勤", 14 * h, 23 * h, 480, 1210, 450),
+                O("21053101", "セルフ多摩中央SS A勤", ClientA, "セルフ多摩中央SS", "東京都多摩市中央台1-2-3", "東京", Job, "A勤", 6 * h + 30, 16 * h, 480, 1300, 520),
+                O("21053102", "セルフ多摩中央SS B勤", ClientA, "セルフ多摩中央SS", "東京都多摩市中央台1-2-3", "東京", Job, "B勤", 12 * h, 21 * h + 30, 480, 1300, 520),
+                O("21053103", "セルフ多摩中央SS 夜間", ClientA, "セルフ多摩中央SS", "東京都多摩市中央台1-2-3", "東京", JobNight, "夜間", 22 * h, 32 * h, 420, 1300, 520),
+                O("21071201", "府中東SS 夜間", ClientA, "府中東SS", "東京都府中市東町4-5-6", "東京", JobNight, "夜間", 20 * h, 32 * h, 480, 1320, 438),
+                O("21071202", "府中東SS 日勤", ClientA, "府中東SS", "東京都府中市東町4-5-6", "東京", Job, "日勤", 8 * h, 17 * h, 480, 1320, 438),
+                O("21088401", "町田南セルフSS A勤", ClientB, "町田南セルフSS", "東京都町田市南が丘7-8", "東京", Job, "A勤", 7 * h, 16 * h, 480, 1290, 600),
+                O("21088402", "町田南セルフSS B勤", ClientB, "町田南セルフSS", "東京都町田市南が丘7-8", "東京", Job, "B勤", 13 * h, 22 * h, 480, 1290, 600),
+                O("21090501", "川崎北SS 日勤", ClientC, "川崎北SS", "神奈川県川崎市北区北町9-10", "神奈川", Job, "日勤", 9 * h, 18 * h, 480, 1280, 480),
+                O("21090502", "川崎北SS 夜間", ClientC, "川崎北SS", "神奈川県川崎市北区北町9-10", "神奈川", JobNight, "夜間", 22 * h, 31 * h, 480, 1250, 480),
+                O("21102301", "八王子西SS 夜間", ClientA, "八王子西SS", "東京都八王子市西原11-12", "東京", JobNight, "夜間", 22 * h, 32 * h, 420, 1300, 584),
+                O("21115501", "横浜港北セルフSS A勤", ClientC, "横浜港北セルフSS", "神奈川県横浜市港北区新町13-14", "神奈川", Job, "A勤", 6 * h, 15 * h, 480, 1300, 450),
+                O("21115502", "横浜港北セルフSS B勤", ClientC, "横浜港北セルフSS", "神奈川県横浜市港北区新町13-14", "神奈川", Job, "B勤", 14 * h, 23 * h, 480, 1300, 450),
             ];
         }
 
@@ -337,12 +337,153 @@ namespace StaffNavi.Services
                     T(s.PaidLeaveMinutes), T(0), T(0), s.BasicPay, s.OvertimePay, s.NightPay, s.NightOvertimePay, s.HolidayPay, 0, s.PaidLeavePay,
                     s.CommuteNonTaxable, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                    s.GrossPay, s.EmploymentInsuranceBase, s.HealthInsurance, s.CareInsurance, s.Pension, 0, s.EmploymentInsurance, s.SocialInsuranceTotal, s.TaxableAmount, s.IncomeTax,
+                    s.GrossPay, s.EmploymentInsuranceBase, s.HealthInsurance + s.ChildSupport, s.CareInsurance, s.Pension, 0, s.EmploymentInsurance, s.SocialInsuranceTotal, s.TaxableAmount, s.IncomeTax,
                     0, s.ResidentTax, 0, 0, 0, 0, 0, 0, 0, 0,
                     0, 0, s.TotalDeduction, s.NetPay, s.PayDate.ToString("yyyy/MM/dd"), "振込",
                 });
             }
             return CsvText.Write(list);
+        }
+
+        /// <summary>
+        /// 時間の端数処理をスタッフナビゲーター側で設定している受注の例（ミナト燃料の町田南セルフSSは15分単位・切り捨て）。
+        /// それ以外は1分単位。
+        /// </summary>
+        private static bool IsQuarterHourOrder(WorkOrder order) => order.Client == ClientB;
+
+        /// <summary>
+        /// 入力結果一覧CSV（スタッフナビゲーター「入力結果一覧CSV出力」の出力レイアウトで、賃金の計算に使う項目を選んだ想定）。
+        /// 単価は基本単価×時間外単価の掛率（普通残125%・深夜125%（基本＋深夜割増25%）・深夜残150%・休出135%）で、1円未満は切り上げ。
+        /// </summary>
+        public static string ConditionsCsv(DateOnly closeDate, IEnumerable<(StaffMember Staff, WorkOrder Order)> rows)
+        {
+            var headers = new[]
+            {
+                "締日", "登録状態", "スタッフ番号", "スタッフ氏名", "受注番号", "受注名称",
+                "単位時間端数", "単位時間端数（残業）", "合計時間端数設定（基本）", "合計時間端数設定（残業）", "合計計算端数設定",
+                "単価－基本", "単価－普通残", "単価－深夜", "単価－深夜残", "単価－休出", "単価－有給手当（時）", "割増基礎単価", "時間外労働60h～－単価",
+            };
+            var list = new List<IEnumerable<object?>> { headers };
+            foreach (var (staff, order) in rows)
+            {
+                decimal wage = order.HourlyWage;
+                long Up(decimal v) => (long)Math.Ceiling(v);
+                var rounding = IsQuarterHourOrder(order) ? "15分切捨て" : "1分単位";
+                list.Add(new object?[]
+                {
+                    closeDate.ToString("yyyy/MM/dd"), "〆", staff.EmployeeNo, staff.Name, order.OrderNo, order.Name,
+                    rounding, rounding, rounding, rounding, "切り捨て",
+                    order.HourlyWage, Up(wage * 1.25m), Up(wage * 1.25m), Up(wage * 1.5m), Up(wage * 1.35m), order.HourlyWage, order.HourlyWage, Up(wage * 0.25m),
+                });
+            }
+            return CsvText.Write(list);
+        }
+
+        /// <summary>月別社会保険料一覧CSV（マニュアルP587の17項目。項目名の記号「―」「－」もマニュアルの表記のまま）</summary>
+        public static string InsuranceCsv(IEnumerable<(StaffMember Staff, LedgerMonth Ledger)> rows, InsuranceRates? rates)
+        {
+            var headers = new[]
+            {
+                "スタッフ番号", "スタッフ氏名", "税区分", "本人―健康保険", "本人－介護保険", "本人―厚生年金", "本人―厚年基金", "本人―雇用保険", "本人―合計額",
+                "事業主―健康保険", "事業主－介護保険", "事業主―厚生年金", "事業主―厚年基金", "事業主―児童手当拠出金", "事業主―雇用保険", "事業主―労災保険料", "事業主―合計額",
+            };
+            var list = new List<IEnumerable<object?>> { headers };
+            foreach (var (staff, l) in rows)
+            {
+                var health = l.HealthInsurance + l.ChildSupport;
+                var total = health + l.CareInsurance + l.Pension + l.PensionFund + l.EmploymentInsurance;
+                var childAllowance = staff.PensionInsured ? (long)Math.Floor(StandardRemuneration.Pension(staff.PensionGrade) * 0.0036m) : 0;
+                var employerEmployment = staff.EmploymentInsured ? (long)Math.Floor(l.EmploymentInsuranceBase * (rates?.EmploymentEmployerRate ?? 0)) : 0;
+                var accident = (long)Math.Floor(l.GrossPay * 0.003m);
+                var employerTotal = health + l.CareInsurance + l.Pension + childAllowance + employerEmployment + accident;
+                list.Add(new object?[]
+                {
+                    staff.EmployeeNo, staff.Name, staff.TaxCategory == "乙欄" ? "乙" : "甲", health, l.CareInsurance, l.Pension, l.PensionFund, l.EmploymentInsurance, total,
+                    health, l.CareInsurance, l.Pension, 0, childAllowance, employerEmployment, accident, employerTotal,
+                });
+            }
+            return CsvText.Write(list);
+        }
+
+        /// <summary>就業月の勤務表にあるスタッフ×受注（入力結果一覧の行）</summary>
+        private static List<(StaffMember Staff, WorkOrder Order)> ConditionRows(MonthView view) =>
+            view.Staff.SelectMany(s => s.Sheets.Select(sheet => (s.Staff, sheet.Order))).ToList();
+
+        public static string SampleConditionsFileName => $"入力結果一覧_{LatestYear}{LatestMonth:00}締.csv";
+
+        /// <summary>サンプル：最新の就業月（10月）締めの入力結果一覧。10月から始まった横浜港北セルフSSの受注（サンプルのタイムシート）を含む</summary>
+        public byte[] SampleConditionsCsv()
+        {
+            var view = LatestViewWithSample();
+            return ToShiftJis(ConditionsCsv(view.LastDay, ConditionRows(view).OrderBy(x => x.Staff.EmployeeNo).ThenBy(x => x.Order.OrderNo)));
+        }
+
+        /// <summary>最新の就業月の勤務表。サンプルのタイムシート（横浜港北セルフSS）が未取込の場合は、取り込んだ場合の勤務表（保存はしない）</summary>
+        private MonthView LatestViewWithSample()
+        {
+            var month = $"{LatestYear}-{LatestMonth:00}";
+            if (!labor.GetEffectiveOrders(month).ContainsKey(SampleOrderNos[0]))
+            {
+                var pending = importer.Parse(SampleTimesheetFileName, SampleTimesheetCsv(), AdminName);
+                if (pending.CanCommit)
+                {
+                    return labor.Build(month, pending);
+                }
+            }
+            return labor.Build(month);
+        }
+
+        public static string SampleInsuranceFileName => $"月別社会保険料一覧_{LatestYear + (LatestMonth == 12 ? 1 : 0)}年{LatestMonth % 12 + 1}月支給.csv";
+
+        /// <summary>
+        /// サンプル：最新の就業月（10月）分＝11月支給の月別社会保険料一覧。スタッフナビゲーターでは本システムの賃金の修正（深夜の清掃手当など）が
+        /// 反映されないため、修正のあるスタッフは雇用保険料が本システムの計算と違う（照合の例）。
+        /// </summary>
+        public byte[] SampleInsuranceCsv()
+        {
+            var view = LatestViewWithSample();
+            return ToShiftJis(InsuranceCsv(SnInsuranceRows(view), view.Masters.RatesFor(view.PayDate)));
+        }
+
+        /// <summary>スタッフナビゲーターで計算した社会保険料の想定（本システムの賃金の修正は含まない）</summary>
+        private static List<(StaffMember Staff, LedgerMonth Ledger)> SnInsuranceRows(MonthView view)
+        {
+            var rates = view.Masters.RatesFor(view.PayDate);
+            var rows = new List<(StaffMember, LedgerMonth)>();
+            foreach (var s in view.Staff)
+            {
+                var ledger = LaborCalculator.Estimate(s, view, useImportedInsurance: false);
+                var adjusted = s.Wages.FinalTotal - s.Wages.CalculatedTotal;
+                if (adjusted != 0 && s.Staff.EmploymentInsured && rates != null)
+                {
+                    ledger.EmploymentInsuranceBase -= adjusted;
+                    ledger.EmploymentInsurance = WageCalculator.InsuranceRound(ledger.EmploymentInsuranceBase * rates.EmploymentRate);
+                }
+                if (ledger.HealthInsurance + ledger.CareInsurance + ledger.Pension + ledger.EmploymentInsurance > 0)
+                {
+                    rows.Add((s.Staff, ledger));
+                }
+            }
+            return rows;
+        }
+
+        /// <summary>
+        /// 照合の例：スタッフナビゲーターでは随時改定で等級が1つ上がっているが、本システムのスタッフ情報（10/1時点のスタッフ全データ）は改定前のまま。
+        /// 月別社会保険料一覧の健康保険・厚生年金が、本システムのマスタで計算した額と違う。
+        /// </summary>
+        private static void ApplyGradeRevision(MonthView view, List<(StaffMember Staff, LedgerMonth Ledger)> rows)
+        {
+            var target = view.Staff.FirstOrDefault(s => s.Staff.HealthInsured && s.Staff.PensionInsured && s.Staff.HealthGrade < 49 && s.Sheets.Count == 1 && s.Wages.Adjustments.Count == 0);
+            var index = rows.FindIndex(r => r.Staff.EmployeeNo == target?.Staff.EmployeeNo);
+            if (target == null || index < 0)
+            {
+                return;
+            }
+            var revised = System.Text.Json.JsonSerializer.Deserialize<StaffMember>(System.Text.Json.JsonSerializer.Serialize(target.Staff))!;
+            revised.HealthGrade += 1;
+            revised.PensionGrade = Math.Min(32, revised.PensionGrade + 1);
+            var month = new StaffMonth { Staff = revised, Sheets = target.Sheets, Summary = target.Summary, Wages = target.Wages };
+            rows[index] = (target.Staff, LaborCalculator.Estimate(month, view, useImportedInsurance: false));
         }
 
         /// <summary>スタッフナビゲーターの出力を想定し、Shift_JISでCSVを作成する</summary>
@@ -363,8 +504,7 @@ namespace StaffNavi.Services
         public byte[] SamplePayrollCsv()
         {
             var view = labor.Build($"{LatestYear}-{LatestMonth:00}");
-            var settings = repo.GetSettings();
-            var rows = view.Staff.Select(s => (s.Staff, LaborCalculator.Estimate(s, settings, view.PayDate, view.FirstDay, view.LastDay)));
+            var rows = view.Staff.Select(s => (s.Staff, LaborCalculator.Estimate(s, view)));
             return ToShiftJis(PayrollCsv(rows));
         }
 
@@ -409,6 +549,9 @@ namespace StaffNavi.Services
                 Import($"タイムシート_{month:yyyyMM}.csv", ToShiftJis(TimesheetCsv(records)), importAt);
                 if (latest)
                 {
+                    // 10月締めの入力結果一覧（横浜港北セルフSSを除く。横浜港北を含む版はサンプルとして配布）
+                    var latestView = labor.Build(key);
+                    Import($"入力結果一覧_{month:yyyyMM}締.csv", ToShiftJis(ConditionsCsv(latestView.LastDay, ConditionRows(latestView))), At(2026, 11, 2, 9, 30));
                     break;
                 }
 
@@ -435,12 +578,77 @@ namespace StaffNavi.Services
                     revoked = true;
                 }
 
-                // 補正後の勤怠をスタッフナビゲーターに戻して給与計算し、給与計算書を出力した想定
+                // スタッフナビゲーターで給与計算し、入力結果一覧・月別社会保険料一覧・給与計算書を出力した想定
+                // （デモでは本システムの計算値で作成するため、給与計算書との差額は0になる）
                 view = labor.Build(key);
-                var payroll = view.Staff.Select(x => (x.Staff, LaborCalculator.Estimate(x, settings, view.PayDate, view.FirstDay, view.LastDay)));
                 var payAt = At(next.Year, next.Month, Math.Min(20, view.PayDate.Day - 2), 15, 30);
-                repo.AddLog(StaffUserName, "資料出力", $"スタッフナビゲーター取込用の勤怠データCSVを出力しました（{Fmt.Month(key)}、全就業先、{view.Staff.Count}名、補正{view.CorrectionCount}件反映）", importAt.AddDays(2));
+                Import($"入力結果一覧_{month:yyyyMM}締.csv", ToShiftJis(ConditionsCsv(view.LastDay, ConditionRows(view))), payAt.AddMinutes(-20));
+                view = labor.Build(key);
+                var snInsurance = SnInsuranceRows(view);
+                if (month.Month == LatestMonth - 1)
+                {
+                    ApplyGradeRevision(view, snInsurance);
+                }
+                Import($"月別社会保険料一覧_{view.PayDate:yyyy年M月}支給.csv", ToShiftJis(InsuranceCsv(snInsurance, view.Masters.RatesFor(view.PayDate))), payAt.AddMinutes(-10));
+                view = labor.Build(key);
+                var payroll = view.Staff.Select(x => (x.Staff, LaborCalculator.Estimate(x, view)));
+                repo.AddLog(StaffUserName, "資料出力", $"勤務表をExcelで出力しました（{Fmt.Month(key)}、全就業先、{view.Staff.Count}名）", importAt.AddDays(2));
                 Import($"{view.PayDate.Year % 100}.{view.PayDate.Month}支給給与計算書.csv", ToShiftJis(PayrollCsv(payroll)), payAt);
+            }
+
+            // 10月分：賃金の修正の例（深夜の清掃作業に対する手当を、店長の承認にもとづいて加算）
+            var october = labor.Build($"{LatestYear}-{LatestMonth:00}");
+            var nightStaff = october.Staff.FirstOrDefault(s => s.Wages.Calculated.GetValueOrDefault(WageItem.Night) > 0 && s.Summary.WarningCount == 0 && s.Sheets.Count == 1);
+            if (nightStaff != null)
+            {
+                var calc = nightStaff.Wages.Calculated[WageItem.Night];
+                var at = At(2026, 11, 2, 10, 15);
+                var adjustment = new WageAdjustment
+                {
+                    Id = $"W{at:yyyyMMddHHmmss}-seed01",
+                    Month = october.Month,
+                    EmployeeNo = nightStaff.Staff.EmployeeNo,
+                    StaffName = nightStaff.Staff.Name,
+                    Item = WageItem.Night,
+                    Calculated = calc,
+                    Before = calc,
+                    After = calc + 3000,
+                    Reason = "深夜の洗車機清掃作業（10/18）の手当 3,000円を店長承認にもとづき加算",
+                    Evidence = "店長承認書（10月分）",
+                    AdjustedBy = StaffUserName,
+                    AdjustedAt = at,
+                };
+                repo.UpdateWageAdjustments(list => list.Add(adjustment));
+                repo.AddLog(StaffUserName, "賃金修正", $"{adjustment.StaffName}（{adjustment.EmployeeNo}）{Fmt.Month(october.Month)} {WageItem.Night.Label()}：" +
+                    $"{Fmt.Yen(calc)}円 → {Fmt.Yen(adjustment.After)}円（理由：{adjustment.Reason}）", at);
+
+                // 9月分：給与計算（スタッフナビゲーター）の後に残業の未計上が判明した例。賃金台帳で給与計算書との差額として表示される
+                var september = labor.Build($"{LatestYear}-{LatestMonth - 1:00}");
+                var sepStaff = september.Staff.FirstOrDefault(s => s.Staff.EmployeeNo == nightStaff.Staff.EmployeeNo);
+                if (sepStaff != null)
+                {
+                    var overtime = sepStaff.Wages.Calculated.GetValueOrDefault(WageItem.Overtime);
+                    var extra = (long)Math.Floor(sepStaff.Wages.Lines[0].OvertimePrice);
+                    var sepAt = At(2026, 10, 28, 14, 40);
+                    var sepAdjustment = new WageAdjustment
+                    {
+                        Id = $"W{sepAt:yyyyMMddHHmmss}-seed02",
+                        Month = september.Month,
+                        EmployeeNo = sepStaff.Staff.EmployeeNo,
+                        StaffName = sepStaff.Staff.Name,
+                        Item = WageItem.Overtime,
+                        Calculated = overtime,
+                        Before = overtime,
+                        After = overtime + extra,
+                        Reason = "給与計算後に、交代遅れによる残業1時間（9/12）の未計上が判明。店舗日報で確認し加算（差額は翌月の給与で精算）",
+                        Evidence = "店舗日報（9/12）、本人申告書",
+                        AdjustedBy = AdminName,
+                        AdjustedAt = sepAt,
+                    };
+                    repo.UpdateWageAdjustments(list => list.Add(sepAdjustment));
+                    repo.AddLog(AdminName, "賃金修正", $"{sepAdjustment.StaffName}（{sepAdjustment.EmployeeNo}）{Fmt.Month(september.Month)} {WageItem.Overtime.Label()}：" +
+                        $"{Fmt.Yen(overtime)}円 → {Fmt.Yen(sepAdjustment.After)}円（理由：{sepAdjustment.Reason}）", sepAt);
+                }
             }
 
             repo.AddLog(AdminName, "資料出力", "勤務表（出勤簿）を出力しました（2026年9月、全就業先、32名）", At(2026, 10, 22, 16, 2));

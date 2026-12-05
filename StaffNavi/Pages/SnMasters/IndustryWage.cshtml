@@ -1,0 +1,52 @@
+@page
+@inject LaborRepository Repo
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "IndustryWage";
+    var used = Repo.GetOrders().Select(o => o.Prefecture).OfType<string>().Distinct().Order().ToList();
+}
+
+<div class="panel">
+    <div class="panel-title">
+        <h2>特定（産業別）最低賃金</h2>
+        <div class="d-flex gap-2">
+            <select class="form-select form-select-sm" style="width: auto"><option>2026年度（令和8年度）</option></select>
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-sn-save>@Icons.Svg("plus", 14) 追加</button>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table class="table table-app table-sm">
+            <thead><tr><th>都道府県</th><th>産業（最低賃金件名）</th><th class="num">時間額（円）</th><th>発効年月日</th><th>適用する就業先（SS）</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var p in used.Take(3))
+                {
+                    <tr>
+                        <td class="fw-bold">@p</td>
+                        <td><input class="form-control form-control-sm" placeholder="（例）自動車小売業" /></td>
+                        <td class="num"><input class="form-control form-control-sm text-end" style="width: 100px; margin-left: auto" placeholder="0" /></td>
+                        <td><input class="form-control form-control-sm" type="date" style="width: 150px" /></td>
+                        <td><select class="form-select form-select-sm"><option>（就業先事業所を選択）</option></select></td>
+                        <td><button class="btn btn-sm btn-link text-danger" type="button" data-sn-save>削除</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="d-flex gap-2 align-items-center mt-3">
+        <button class="btn btn-primary px-4" type="button" data-sn-save>@Icons.Svg("check", 16) 保存</button>
+        <span class="small text-muted">都道府県は、デモデータの就業先がある都道府県を表示しています。</span>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-title"><h2>地域別最低賃金との関係</h2></div>
+    <div class="small">
+        特定（産業別）最低賃金は、都道府県ごとに特定の産業に適用される最低賃金です。地域別と特定の両方が適用される場合は、高い方以上の賃金を支払う必要があります（最低賃金法第6条）。<br />
+        本システムでは、就業先（SS）に特定最低賃金を設定した場合、地域別と比べて高い方で単価を確認します。SSの業務が対象産業にあたるかは、都道府県ごとに労働局の公示で確認します。
+    </div>
+    <div class="mt-2"><a href="/Masters/Index?tab=minwage">@Icons.Svg("arrow-right", 14) 地域別最低賃金マスタ（作成済み）</a></div>
+</div>
+
+@section Notes {
+    <div class="small text-muted mt-2">スタッフナビゲーターでは「特定（産業別）最低賃金マスタ」がマスタアップデートで提供されていますが（P150）、労使協定の基準賃金の計算にしか使われず、登録・参照の画面もありません。</div>
+}

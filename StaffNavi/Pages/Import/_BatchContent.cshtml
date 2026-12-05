@@ -131,3 +131,89 @@
         </div>
     </div>
 }
+
+@if (Model.Conditions.Count > 0)
+{
+    string R(TimeRounding? r) => r?.Label ?? "（計算設定）";
+    string P(decimal? v) => v != null ? Fmt.Yen(v.Value) : "";
+    <div class="panel mt-3">
+        <div class="panel-title"><h2>入力結果一覧（@Model.Conditions.Count 件@(Model.Conditions.Count > MaxRows ? $"、先頭{MaxRows}件を表示" : "")）</h2></div>
+        <div class="table-wrap" style="max-height: 480px">
+            <table class="table table-app table-sm">
+                <thead>
+                    <tr>
+                        <th class="num">行</th><th>締日</th><th>スタッフ番号</th><th>スタッフ氏名</th><th>受注番号</th><th>受注名称</th>
+                        <th>時間端数（基本）</th><th>時間端数（残業）</th><th>金額端数</th>
+                        <th class="num">単価－基本</th><th class="num">普通残</th><th class="num">深夜</th><th class="num">深夜残</th><th class="num">休出</th><th class="num">割増基礎単価</th><th class="num">60h超</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.Conditions.Take(MaxRows))
+                    {
+                        <tr>
+                            <td class="num">@c.LineNo</td>
+                            <td>@c.CloseDate.ToString("yyyy/MM/dd")</td>
+                            <td>@c.EmployeeNo</td>
+                            <td>@c.StaffName</td>
+                            <td>@c.OrderNo</td>
+                            <td class="small">@c.OrderName</td>
+                            <td class="small">@R(c.BasicRounding)</td>
+                            <td class="small">@R(c.OvertimeRounding)</td>
+                            <td class="small">@(c.AmountRounding?.Label() ?? "切り捨て")</td>
+                            <td class="num">@P(c.Basic)</td>
+                            <td class="num">@P(c.Overtime)</td>
+                            <td class="num">@P(c.Night)</td>
+                            <td class="num">@P(c.NightOvertime)</td>
+                            <td class="num">@P(c.Holiday)</td>
+                            <td class="num">@P(c.PremiumBase)</td>
+                            <td class="num">@P(c.Over60)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="small text-muted mt-2">単価はスタッフナビゲーターの時間外単価の掛率をかけた後の金額（円／時間）です。空欄の項目は、設定画面の割増率・計算単位で補います。</div>
+    </div>
+}
+
+@if (Model.Insurance.Count > 0)
+{
+    <div class="panel mt-3">
+        <div class="panel-title"><h2>月別社会保険料一覧（@Model.Insurance.Count 件@(Model.Insurance.Count > MaxRows ? $"、先頭{MaxRows}件を表示" : "")）</h2></div>
+        <div class="table-wrap" style="max-height: 480px">
+            <table class="table table-app table-sm">
+                <thead>
+                    <tr>
+                        <th class="num">行</th><th>スタッフ番号</th><th>スタッフ氏名</th><th>税区分</th>
+                        <th class="num">本人－健康保険</th><th class="num">介護保険</th><th class="num">厚生年金</th><th class="num">厚年基金</th><th class="num">雇用保険</th><th class="num">本人－合計額</th>
+                        <th class="num">事業主－健康保険</th><th class="num">介護保険</th><th class="num">厚生年金</th><th class="num">児童手当拠出金</th><th class="num">雇用保険</th><th class="num">労災保険料</th><th class="num">事業主－合計額</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Insurance.Take(MaxRows))
+                    {
+                        <tr>
+                            <td class="num">@r.LineNo</td>
+                            <td>@r.EmployeeNo</td>
+                            <td>@r.Name</td>
+                            <td>@r.TaxCategory</td>
+                            <td class="num">@Fmt.Yen(r.Health)</td>
+                            <td class="num">@Fmt.Yen(r.Care)</td>
+                            <td class="num">@Fmt.Yen(r.Pension)</td>
+                            <td class="num">@Fmt.Yen(r.PensionFund)</td>
+                            <td class="num">@Fmt.Yen(r.Employment)</td>
+                            <td class="num fw-bold">@Fmt.Yen(r.Total)</td>
+                            <td class="num">@Fmt.Yen(r.EmployerHealth)</td>
+                            <td class="num">@Fmt.Yen(r.EmployerCare)</td>
+                            <td class="num">@Fmt.Yen(r.EmployerPension)</td>
+                            <td class="num">@Fmt.Yen(r.EmployerChildAllowance)</td>
+                            <td class="num">@Fmt.Yen(r.EmployerEmployment)</td>
+                            <td class="num">@Fmt.Yen(r.EmployerAccident)</td>
+                            <td class="num fw-bold">@Fmt.Yen(r.EmployerTotal)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

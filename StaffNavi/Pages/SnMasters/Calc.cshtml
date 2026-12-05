@@ -1,0 +1,140 @@
+@page
+@inject LaborRepository Repo
+@{
+    ViewData["Title"] = "取込時の計算の流れ";
+    ViewData["Nav"] = "masters";
+    var s = Repo.GetSettings();
+    var rates = Repo.GetInsuranceRates().MaxBy(r => r.FiscalYear)!;
+    var pref = s.DefaultInsurancePrefecture;
+
+    // 計算例（架空の値）：時給1,200円、1か月の時間 基本150h・普通残20h・深夜8h・深夜残2h、交通費10,000円
+    const int wage = 1200;
+    decimal Up(decimal v) => Math.Ceiling(v);
+    var otPrice = Up(wage * s.OvertimeRate);
+    var nightPrice = Up(wage * (1 + s.NightRate));
+    var nightOtPrice = Up(wage * (s.OvertimeRate + s.NightRate));
+    var basic = 150m * wage;
+    var ot = 20m * otPrice;
+    var night = 8m * nightPrice;
+    var nightOt = 2m * nightOtPrice;
+    var wages = basic + ot + night + nightOt;
+    const int commute = 10_000;
+    var gross = wages + commute;
+    var hg = StandardRemuneration.HealthGradeFor((long)gross);
+    var hStd = StandardRemuneration.Health(hg);
+    var pg = StandardRemuneration.PensionGradeFor(hg);
+    var pStd = StandardRemuneration.Pension(pg);
+    var healthRate = rates.HealthRates.GetValueOrDefault(pref);
+    var health = WageCalculator.InsuranceRound(hStd * healthRate / 2);
+    var child = WageCalculator.InsuranceRound(hStd * rates.ChildSupportRate / 2);
+    var pension = WageCalculator.InsuranceRound(pStd * rates.PensionRate / 2);
+    var employment = WageCalculator.InsuranceRound(gross * rates.EmploymentRate);
+    var social = health + child + pension + employment;
+    var taxable = gross - commute - social;
+    string Pct(decimal v) => (v * 100).ToString("0.###") + "%";
+    string Y(decimal v) => Fmt.Yen(v) + "円";
+}
+
+<div class="page-head">
+    <div>
+        <div class="small mb-1"><a asp-page="/SnMasters/Index">マスタ管理</a></div>
+        <h1 class="page-title">取込時の計算の流れ</h1>
+        <div class="page-sub">タイムシートCSVを取り込むと、本システムのマスタ（スタッフナビゲーターと同じ画面）の値で、次の順に計算します。スタッフナビゲーターからのデータ連携はしません。</div>
+    </div>
+</div>
+
+<div class="d-flex gap-2 flex-wrap mb-3 small">
+    <span class="calc-src"><span>青</span></span><span class="align-self-center">＝スタッフナビゲーターと同じ画面</span>
+    <span class="calc-src ms-3"><span class="orig">紫</span></span><span class="align-self-center">＝オリジナルの画面</span>
+    <span class="ms-3 text-muted align-self-center">計算例の値は架空です（時給@(Fmt.Yen(wage))円、健康保険は@(pref)、介護保険なし）。</span>
+</div>
+
+<div class="panel calc-steps">
+    <div class="calc-step">
+        <div class="no">1</div>
+        <div>
+            <h3>タイムシートを取り込み、スタッフ・受注と突き合わせる</h3>
+            <div class="small">タイムシートのスタッフ番号・受注番号で、スタッフと引当を探します。引当がない・退職済みなどは「要確認」にします。</div>
+            <div class="calc-src"><a href="/SnMasters/Staff">スタッフ登録</a><a href="/SnMasters/Order">受注データ登録</a><a href="/SnMasters/Assign">引当者登録</a></div>
+        </div>
+    </div>
+    <div class="calc-step">
+        <div class="no">2</div>
+        <div>
+            <h3>1日ごとの時間を、基本・普通残・深夜・深夜残・休出に分ける</h3>
+            <div class="small">受注の就業時間（所定労働時間）を超えた時間を残業、22時〜翌5時を深夜とします。特休・休２〜休４は、休暇区分マスタの「給与有無」で有給か無給かを決めます。</div>
+            <div class="calc-src"><a href="/SnMasters/Order">受注データ登録｜就業時間</a><a href="/SnMasters/WorkCondition">就業条件マスタ｜深夜時間帯</a><a href="/SnMasters/LeaveKind">休暇区分マスタ</a></div>
+            <div class="calc-formula">例）基本 150:00　普通残 20:00　深夜 8:00　深夜残 2:00</div>
+        </div>
+    </div>
+    <div class="calc-step">
+        <div class="no">3</div>
+        <div>
+            <h3>単価を決める</h3>
+            <div class="small">引当者登録の給与単価（支払）を使います。単価は、基本の時給に基本マスタの掛率をかけ、給与単価計算時端数で1円未満を処理した値です。月の時間外が60時間を超えた分は、時間外割増の単価を上乗せします。</div>
+            <div class="calc-src"><a href="/SnMasters/Assign">引当者登録｜給与単価・時間外割増</a><a href="/SnMasters/Basic">基本マスタ｜単価タブ（掛率・端数・60h〜）</a></div>
+            <div class="calc-formula">普通残 @Fmt.Yen(wage) × @Pct(s.OvertimeRate) ＝ @Y(otPrice)　深夜 @Fmt.Yen(wage) × @Pct(1 + s.NightRate) ＝ @Y(nightPrice)　深夜残 @Fmt.Yen(wage) × @Pct(s.OvertimeRate + s.NightRate) ＝ @Y(nightOtPrice)</div>
+        </div>
+    </div>
+    <div class="calc-step">
+        <div class="no">4</div>
+        <div>
+            <h3>賃金を計算する</h3>
+            <div class="small">時間 × 単価を項目ごとに合計し、基本マスタの給与計算端数で1円未満を処理します。</div>
+            <div class="calc-src"><a href="/SnMasters/Basic">基本マスタ｜給与関連タブ（給与計算端数）</a></div>
+            <div class="calc-formula">基本 @Y(basic) ＋ 普通残 @Y(ot) ＋ 深夜 @Y(night) ＋ 深夜残 @Y(nightOt) ＝ 賃金 @Y(wages)
+交通費 @Y(commute) を加えて 総支給額 @Y(gross)</div>
+        </div>
+    </div>
+    <div class="calc-step">
+        <div class="no">5</div>
+        <div>
+            <h3>最低賃金を確認する</h3>
+            <div class="small">就業先事業所の所在地から都道府県を求め、勤務日に適用される最低賃金（特定最低賃金があれば高い方）と単価を比べます。下回る場合は「要確認」にします。</div>
+            <div class="calc-src"><a href="/SnMasters/Client">クライアントマスタ｜就業先事業所</a><a class="orig" href="/Masters/Index?tab=minwage">地域別最低賃金マスタ</a><a class="orig" href="/SnMasters/IndustryWage">特定（産業別）最低賃金マスタ</a></div>
+        </div>
+    </div>
+    <div class="calc-step">
+        <div class="no">6</div>
+        <div>
+            <h3>社会保険料を計算する</h3>
+            <div class="small">
+                スタッフの保険タブの加入状況・取得日・喪失日・等級から、健康保険（40〜64歳は介護保険マスタ）・厚生年金・子ども・子育て支援金を求めます。
+                控除する月は、基本マスタの「社会保険料の徴収方法」（翌月徴収／当月徴収）で決めます。等級は算定・月変で決まった値をスタッフ登録に登録します（給与から毎月求めるものではありません）。
+            </div>
+            <div class="calc-src"><a href="/SnMasters/Staff">スタッフ登録｜保険タブ</a><a href="/SnMasters/Health">健康保険マスタ</a><a href="/SnMasters/Care">介護保険マスタ</a><a href="/SnMasters/Pension">厚生年金マスタ</a><a class="orig" href="/SnMasters/ChildSupport">子ども・子育て支援金マスタ</a><a href="/SnMasters/Basic">基本マスタ｜保険料タブ</a></div>
+            <div class="calc-formula">例）健康保険 @(hg)等級（@Y(hStd)）× @Pct(healthRate) ÷ 2 ＝ @Y(health)
+　　子ども・子育て支援金 @Y(hStd) × @Pct(rates.ChildSupportRate) ÷ 2 ＝ @Y(child)
+　　厚生年金 @(pg)等級（@Y(pStd)）× @Pct(rates.PensionRate) ÷ 2 ＝ @Y(pension)</div>
+        </div>
+    </div>
+    <div class="calc-step">
+        <div class="no">7</div>
+        <div>
+            <h3>雇用保険料を計算する</h3>
+            <div class="small">雇用保険が加入済みの人は、総支給額（雇保外の手当を除く）× 被保険者の雇用保険料率で求め、被保険者計算時端数で処理します。</div>
+            <div class="calc-src"><a href="/SnMasters/Basic">基本マスタ｜保険料タブ（雇用保険料率・端数）</a><a href="/SnMasters/Staff">スタッフ登録｜保険タブ</a></div>
+            <div class="calc-formula">例）@Y(gross) × @((rates.EmploymentRate * 1000).ToString("0.##"))/1000 ＝ @Y(employment)</div>
+        </div>
+    </div>
+    <div class="calc-step">
+        <div class="no">8</div>
+        <div>
+            <h3>所得税・住民税を求める</h3>
+            <div class="small">
+                総支給額から非課税の交通費（通勤手当非課税額マスタの限度額まで）と社会保険料を引いた額で、所得税マスタ（月額表）の税額を引きます（税タブの甲欄・乙欄、扶養人数）。
+                住民税は税タブの月額を控除します。
+            </div>
+            <div class="calc-src"><a href="/SnMasters/Commute">通勤手当非課税額マスタ</a><a href="/SnMasters/IncomeTax">所得税マスタ</a><a href="/SnMasters/Basic">基本マスタ｜税タブ</a><a href="/SnMasters/Staff">スタッフ登録｜税タブ</a></div>
+            <div class="calc-formula">例）課税対象額 ＝ @Y(gross) − 交通費 @Y(commute) − 社会保険料 @Y(social) ＝ @Y(taxable) → 月額表の甲欄・扶養0人の税額</div>
+        </div>
+    </div>
+    <div class="calc-step">
+        <div class="no">9</div>
+        <div>
+            <h3>賃金台帳・提出資料に出力する</h3>
+            <div class="small">計算結果を賃金台帳に記載し、勤務表の「要確認」（最低賃金・社会保険の加入状況・時間外の上限など）と合わせて確認します。</div>
+            <div class="calc-src"><a href="/Ledger/Index">賃金台帳</a><a href="/Timesheet/Index">勤務表</a></div>
+        </div>
+    </div>
+</div>

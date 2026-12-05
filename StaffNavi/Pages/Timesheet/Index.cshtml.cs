@@ -62,7 +62,37 @@ namespace StaffNavi.Pages.Timesheet
             return Redirect(Url.Page("/Timesheet/Index", new { Month, Emp, Site, Filter, Q }) + $"#o{order}-d{day.Day}");
         }
 
-        public IActionResult OnGetCsv()
+        /// <summary>計算した賃金を項目ごとに修正する</summary>
+        public IActionResult OnPostAdjust(WageItem item, long amount, string? reason, string? evidence)
+        {
+            var error = Month == null || Emp == null ? "修正対象が正しくありません。" :
+                labor.AddWageAdjustment(Month, Emp, item, amount, reason ?? "", evidence, User.Identity?.Name ?? "");
+            if (error != null)
+            {
+                TempData["Error"] = error;
+            }
+            else
+            {
+                TempData["Message"] = $"{item.Label()}を {Fmt.Yen(amount)}円に修正しました。修正内容は履歴として記録され、賃金台帳に反映されます。";
+            }
+            return Redirect(Url.Page("/Timesheet/Index", new { Month, Emp, Site, Filter, Q }) + "#wages");
+        }
+
+        public IActionResult OnPostRevokeAdjust(string id)
+        {
+            var error = labor.RevokeWageAdjustment(id, User.Identity?.Name ?? "");
+            if (error != null)
+            {
+                TempData["Error"] = error;
+            }
+            else
+            {
+                TempData["Message"] = "賃金の修正を取り消し、計算額に戻しました（修正の記録は残っています）。";
+            }
+            return Redirect(Url.Page("/Timesheet/Index", new { Month, Emp, Site, Filter, Q }) + "#wages");
+        }
+
+        public IActionResult OnGetCsv(string? format)
         {
             var view = labor.GetMonth(Month);
             if (view == null)
@@ -98,8 +128,35 @@ namespace StaffNavi.Pages.Timesheet
                 }
             }
             var siteLabel = string.IsNullOrEmpty(Site) ? "全就業先" : Site;
-            repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"勤務表をExcel（CSV）で出力しました（{Fmt.Month(view.Month)}、{siteLabel}、{staff.Count}名）");
-            return File(CsvText.ToExcelBytes(CsvText.Write(rows)), "text/csv", $"勤務表_{view.Month.Replace("-", "")}_{siteLabel}.csv");
+            var fileBase = $"勤務表_{view.Month.Replace("-", "")}_{siteLabel}";
+            if (ExcelExport.ParseFormat(format) == ExportFormat.Excel)
+            {
+                // Excel：勤務表（日別）と賃金（スタッフ別の計算結果・修正後）の2シート
+                var wageRows = new List<IEnumerable<object?>>
+                {
+                    new object?[] { "スタッフ番号", "スタッフ氏名", "就業先", "基本時間", "普通残時間", "深夜時間", "深夜残時間", "休出時間", "有給時間",
+                        "基本", "普通残", "深夜", "深夜残", "休出", "有給手当", "交通費", "総支給額", "修正項目数", "要確認" },
+                };
+                foreach (var s in staff)
+                {
+                    var w = s.Wages;
+                    wageRows.Add(new object?[]
+                    {
+                        s.Staff.EmployeeNo, s.Staff.Name, string.Join("／", s.Workplaces),
+                        Fmt.HoursOrBlank(w.Minutes(l => l.BasicMinutes)), Fmt.HoursOrBlank(w.Minutes(l => l.OvertimeMinutes)), Fmt.HoursOrBlank(w.Minutes(l => l.NightMinutes)),
+                        Fmt.HoursOrBlank(w.Minutes(l => l.NightOvertimeMinutes)), Fmt.HoursOrBlank(w.Minutes(l => l.HolidayMinutes)), Fmt.HoursOrBlank(w.Minutes(l => l.PaidLeaveMinutes)),
+                        w.Final(WageItem.Basic), w.Final(WageItem.Overtime), w.Final(WageItem.Night), w.Final(WageItem.NightOvertime), w.Final(WageItem.Holiday),
+                        w.Final(WageItem.PaidLeave), w.Final(WageItem.Commute), w.FinalTotal, w.Adjustments.Count, s.Summary.WarningCount,
+                    });
+                }
+                using var book = new ClosedXML.Excel.XLWorkbook();
+                ExcelExport.AddTable(book, "勤務表", rows, $"勤務表 {Fmt.Month(view.Month)}（{siteLabel}）");
+                ExcelExport.AddTable(book, "賃金", wageRows, $"賃金（本システムの計算・修正後） {Fmt.Month(view.Month)}（{siteLabel}）");
+                repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"勤務表をExcelで出力しました（{Fmt.Month(view.Month)}、{siteLabel}、{staff.Count}名）");
+                return File(ExcelExport.ToBytes(book), ExcelExport.ContentType, fileBase + ".xlsx");
+            }
+            repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"勤務表をCSVで出力しました（{Fmt.Month(view.Month)}、{siteLabel}、{staff.Count}名）");
+            return File(CsvText.ToExcelBytes(CsvText.Write(rows)), "text/csv", fileBase + ".csv");
         }
 
         private void Load()

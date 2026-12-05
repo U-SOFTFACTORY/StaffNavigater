@@ -1,0 +1,226 @@
+@page
+@model StaffNavi.Pages.Masters.IndexModel
+@{
+    ViewData["Title"] = "マスタ";
+    ViewData["Nav"] = "masters";
+    var today = DateOnly.FromDateTime(Clock.Now.DateTime);
+    string Pct(decimal rate) => (rate * 100).ToString("0.###");
+    (string Key, string Label, string Icon)[] tabs = [("minwage", "最低賃金（都道府県別）", "coin"), ("insurance", "社会保険料率", "shield"), ("grades", "標準報酬月額", "ledger")];
+}
+
+<div class="page-head">
+    <div>
+        <div class="small mb-1"><a asp-page="/SnMasters/Index">マスタ管理</a> ／ オリジナルの画面</div>
+        <h1 class="page-title">最低賃金・社会保険料率</h1>
+        <div class="page-sub">都道府県別の最低賃金・社会保険料率を年度ごとに管理します（改定は画面の入力のほか、Excelの取込でも更新できます）</div>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+    @foreach (var t in tabs)
+    {
+        <li class="nav-item"><a class="nav-link @(Model.Tab == t.Key ? "active" : "")" asp-route-tab="@t.Key">@Icons.Svg(t.Icon, 16) @t.Label</a></li>
+    }
+</ul>
+
+@if (Model.Tab == "conditions")
+{
+    <partial name="_Conditions" model="Model" />
+}
+else if (Model.Tab == "check")
+{
+    <partial name="_InsuranceTab" model="Model" />
+}
+else if (Model.Tab == "minwage")
+{
+    <div class="panel">
+        <div class="d-flex flex-wrap gap-2 align-items-end justify-content-between mb-3">
+            <form method="get" class="d-flex gap-2 align-items-end">
+                <input type="hidden" name="tab" value="minwage" />
+                <div>
+                    <label class="form-label small text-muted mb-1">年度</label>
+                    <select class="form-select" name="year" onchange="this.form.submit()">
+                        @foreach (var y in Model.Years)
+                        {
+                            <option value="@y" selected="@(y == Model.Year)">@(y)年度（令和@(y - 2018)年度）</option>
+                        }
+                    </select>
+                </div>
+            </form>
+            <div class="d-flex gap-2 flex-wrap">
+                <form method="post" asp-page-handler="AddWageYear">
+                    <button class="btn btn-outline-secondary" type="submit">@Icons.Svg("plus", 16) 次の年度を追加</button>
+                </form>
+                <form method="post" asp-page-handler="Import" enctype="multipart/form-data" class="d-flex gap-2">
+                    <input type="hidden" name="kind" value="minwage" />
+                    <input class="form-control" type="file" name="file" accept=".xlsx" required />
+                    <button class="btn btn-outline-primary text-nowrap" type="submit">@Icons.Svg("upload", 16) Excel取込</button>
+                </form>
+            </div>
+        </div>
+        <form method="post" asp-page-handler="SaveWages">
+            <input type="hidden" name="year" value="@Model.Year" />
+            <div class="table-wrap" style="max-height: 640px">
+                <table class="table table-app table-sm master-table">
+                    <thead><tr><th>都道府県</th><th>地方区分</th><th class="num">時間額（円）</th><th>発効年月日</th><th class="num">前年度</th><th class="num">引上額</th><th>状態（本日時点）</th></tr></thead>
+                    <tbody>
+                        @foreach (var w in Model.Wages)
+                        {
+                            var prev = Model.PreviousWages.GetValueOrDefault(w.Prefecture);
+                            var used = Model.UsedPrefectures.Contains(w.Prefecture);
+                            var region = MasterData.Prefectures.First(p => p.Name == w.Prefecture).Region;
+                            <tr class="@(used ? "row-used" : "")">
+                                <td class="fw-bold text-nowrap">@w.Prefecture @if (used) { <span class="pill pill-blue">就業先あり</span> }</td>
+                                <td class="small text-muted">@region</td>
+                                <td class="num"><input class="form-control form-control-sm text-end" type="number" name="amount[@w.Prefecture]" value="@(w.Amount > 0 ? w.Amount : "")" min="500" max="5000" style="width: 100px; margin-left: auto" /></td>
+                                <td><input class="form-control form-control-sm" type="date" name="date[@w.Prefecture]" value="@(w.EffectiveDate != default ? w.EffectiveDate.ToString("yyyy-MM-dd") : "")" style="width: 150px" /></td>
+                                <td class="num text-muted">@(prev != null ? Fmt.Yen(prev.Amount) : "")</td>
+                                <td class="num">@(prev != null && w.Amount > 0 ? $"+{w.Amount - prev.Amount}" : "")</td>
+                                <td>
+                                    @if (w.EffectiveDate != default)
+                                    {
+                                        if (w.EffectiveDate <= today)
+                                        {
+                                            <span class="pill pill-green">適用中</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="pill pill-orange">@w.EffectiveDate.ToString("M/d")から</span>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="d-flex gap-2 align-items-center mt-3">
+                <button class="btn btn-primary px-4" type="submit">@Icons.Svg("check", 16) @(Model.Year)年度を保存</button>
+                <span class="small text-muted">出典：厚生労働省「地域別最低賃金の全国一覧」（いただいた「最低賃金_都道府県別一覧_2024-2026.xlsx」を初期値として登録）</span>
+            </div>
+        </form>
+    </div>
+    <div class="note-box">
+        @Icons.Svg("help", 18)
+        <div>勤務表では、受注の就業先（所在地）の都道府県と勤務日から、その日に適用される最低賃金を求め、単価が下回る場合に「要確認」とします（10月など、月の途中で改定される場合も勤務日ごとに判定します）。</div>
+    </div>
+}
+else if (Model.Tab == "insurance" && Model.Rates != null)
+{
+    var r = Model.Rates;
+    var p = Model.PreviousRates;
+    <div class="panel">
+        <div class="d-flex flex-wrap gap-2 align-items-end justify-content-between mb-3">
+            <form method="get" class="d-flex gap-2 align-items-end">
+                <input type="hidden" name="tab" value="insurance" />
+                <div>
+                    <label class="form-label small text-muted mb-1">年度</label>
+                    <select class="form-select" name="year" onchange="this.form.submit()">
+                        @foreach (var y in Model.Years)
+                        {
+                            <option value="@y" selected="@(y == Model.Year)">@(y)年度（@(y)年4月～）</option>
+                        }
+                    </select>
+                </div>
+            </form>
+            <div class="d-flex gap-2 flex-wrap">
+                <form method="post" asp-page-handler="AddRateYear">
+                    <button class="btn btn-outline-secondary" type="submit">@Icons.Svg("plus", 16) 次の年度を追加</button>
+                </form>
+                <form method="post" asp-page-handler="Import" enctype="multipart/form-data" class="d-flex gap-2">
+                    <input type="hidden" name="kind" value="insurance" />
+                    <input class="form-control" type="file" name="file" accept=".xlsx" required />
+                    <button class="btn btn-outline-primary text-nowrap" type="submit">@Icons.Svg("upload", 16) Excel取込</button>
+                </form>
+            </div>
+        </div>
+        <form method="post" asp-page-handler="SaveRates">
+            <input type="hidden" name="year" value="@r.FiscalYear" />
+            <div class="row g-3 mb-3">
+                <div class="col-sm-6 col-lg-3 col-xxl-2">
+                    <label class="form-label small">適用開始日（支給日）</label>
+                    <input class="form-control" type="date" name="applyFrom" value="@r.ApplyFrom.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="col-sm-6 col-lg-3 col-xxl-2">
+                    <label class="form-label small">介護保険（労使合計）</label>
+                    <div class="input-group"><input class="form-control" type="number" step="0.001" name="care" value="@Pct(r.CareRate)" /><span class="input-group-text">%</span></div>
+                </div>
+                <div class="col-sm-6 col-lg-3 col-xxl-2">
+                    <label class="form-label small">子ども・子育て支援金（労使合計）</label>
+                    <div class="input-group"><input class="form-control" type="number" step="0.001" name="child" value="@Pct(r.ChildSupportRate)" /><span class="input-group-text">%</span></div>
+                </div>
+                <div class="col-sm-6 col-lg-3 col-xxl-2">
+                    <label class="form-label small">厚生年金（労使合計）</label>
+                    <div class="input-group"><input class="form-control" type="number" step="0.001" name="pension" value="@Pct(r.PensionRate)" /><span class="input-group-text">%</span></div>
+                </div>
+                <div class="col-sm-6 col-lg-3 col-xxl-2">
+                    <label class="form-label small">雇用保険（本人負担）</label>
+                    <div class="input-group"><input class="form-control" type="number" step="0.001" name="employment" value="@Pct(r.EmploymentRate)" /><span class="input-group-text">%</span></div>
+                </div>
+                <div class="col-sm-6 col-lg-3 col-xxl-2">
+                    <label class="form-label small">雇用保険（事業主負担）</label>
+                    <div class="input-group"><input class="form-control" type="number" step="0.001" name="employer" value="@Pct(r.EmploymentEmployerRate)" /><span class="input-group-text">%</span></div>
+                </div>
+            </div>
+            <div class="table-wrap" style="max-height: 560px">
+                <table class="table table-app table-sm master-table">
+                    <thead><tr><th>都道府県</th><th class="num">健康保険料率（労使合計）</th><th class="num">本人負担</th><th class="num">前年度</th><th class="num">増減</th><th>使用状況</th></tr></thead>
+                    <tbody>
+                        @foreach (var pref in MasterData.PrefectureNames)
+                        {
+                            var rate = r.HealthRates.GetValueOrDefault(pref);
+                            var prevRate = p?.HealthRates.GetValueOrDefault(pref);
+                            var used = Model.InsurancePrefectures.Contains(pref);
+                            <tr class="@(used ? "row-used" : "")">
+                                <td class="fw-bold">@pref</td>
+                                <td class="num"><div class="input-group input-group-sm" style="width: 130px; margin-left: auto"><input class="form-control text-end" type="number" step="0.01" name="health[@pref]" value="@Pct(rate)" /><span class="input-group-text">%</span></div></td>
+                                <td class="num text-muted">@((rate * 50).ToString("0.000"))%</td>
+                                <td class="num text-muted">@(prevRate != null ? Pct(prevRate.Value) + "%" : "")</td>
+                                <td class="num @(prevRate != null && rate > prevRate ? "text-danger" : "text-success")">@(prevRate != null && rate != prevRate ? ((rate - prevRate.Value) * 100).ToString("+0.00;-0.00") : "")</td>
+                                <td>@if (used) { <span class="pill pill-blue">スタッフの加入先</span> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="d-flex gap-2 align-items-center mt-3">
+                <button class="btn btn-primary px-4" type="submit">@Icons.Svg("check", 16) @(r.FiscalYear)年度を保存</button>
+                <span class="small text-muted">いただいた「社会保険料額算出表（2024～2026）」の「社会保険料率」シートの値を初期値として登録</span>
+            </div>
+        </form>
+    </div>
+    <div class="note-box">
+        @Icons.Svg("help", 18)
+        <div>
+            本人負担の保険料は「標準報酬月額 × 料率 ÷ 2」（雇用保険は「総支給額 × 本人負担の料率」）で求め、50銭以下は切り捨て、50銭を超える場合は切り上げます（算出表と同じ計算）。
+            介護保険は40歳以上65歳未満（スタッフ情報の介護保険が「対象」）の人、子ども・子育て支援金は健康保険の加入者に適用します。料率は支給日が属する年度（適用開始日以降）のものを使います。
+        </div>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <div class="panel-title"><h2>標準報酬月額</h2></div>
+        <div class="table-wrap" style="max-height: 640px">
+            <table class="table table-app table-sm">
+                <thead><tr><th class="num">健康保険 等級</th><th class="num">厚生年金 等級</th><th class="num">標準報酬月額</th><th class="num">報酬月額（以上）</th><th class="num">報酬月額（未満）</th></tr></thead>
+                <tbody>
+                    @for (var g = 1; g <= 50; g++)
+                    {
+                        var amount = StandardRemuneration.Health(g);
+                        var lower = g == 1 ? 0 : (StandardRemuneration.Health(g - 1) + amount) / 2;
+                        var upper = g == 50 ? (int?)null : (amount + StandardRemuneration.Health(g + 1)) / 2;
+                        <tr>
+                            <td class="num">@g</td>
+                            <td class="num">@(g is >= 4 and <= 35 ? (g - 3).ToString() : "")</td>
+                            <td class="num fw-bold">@Fmt.Yen(amount)</td>
+                            <td class="num">@(g == 1 ? "" : Fmt.Yen(lower))</td>
+                            <td class="num">@(upper != null ? Fmt.Yen(upper.Value) : "")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="small text-muted mt-2">スタッフ全データの「健康保険等級」「厚生年金等級」から標準報酬月額を求めます（厚生年金は1等級 88,000円～32等級 650,000円）。</div>
+    </div>
+}

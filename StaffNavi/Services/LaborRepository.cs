@@ -14,9 +14,12 @@ namespace StaffNavi.Services
         private const string VersionFile = "version.json";
         private const string AdvancesFile = "advances.json";
         private const string AdvanceSettingsFile = "advance-settings.json";
+        private const string MinimumWagesFile = "master-minimum-wages.json";
+        private const string InsuranceRatesFile = "master-insurance-rates.json";
+        private const string WageAdjustmentsFile = "wage-adjustments.json";
 
         /// <summary>保存データの形式のバージョン（形式を変えたら上げる。古い形式のデータは起動時に作り直す）</summary>
-        public const int DataVersion = 3;
+        public const int DataVersion = 5;
         private const int MaxLogs = 3000;
 
         public bool IsInitialized => store.Exists(BatchesFile) && store.Read(VersionFile, () => 0) == DataVersion;
@@ -104,6 +107,18 @@ namespace StaffNavi.Services
         public AdvanceSettings GetAdvanceSettings() => store.Read(AdvanceSettingsFile, () => new AdvanceSettings());
 
         public void SaveAdvanceSettings(AdvanceSettings settings) => store.Write(AdvanceSettingsFile, settings);
+
+        public List<MinimumWage> GetMinimumWages() => store.Read(MinimumWagesFile, MasterData.CreateMinimumWages);
+
+        public void SaveMinimumWages(List<MinimumWage> list) => store.Write(MinimumWagesFile, list);
+
+        public List<InsuranceRates> GetInsuranceRates() => store.Read(InsuranceRatesFile, MasterData.CreateInsuranceRates);
+
+        public void SaveInsuranceRates(List<InsuranceRates> list) => store.Write(InsuranceRatesFile, list);
+
+        public List<WageAdjustment> GetWageAdjustments() => store.Read(WageAdjustmentsFile, () => new List<WageAdjustment>());
+
+        public void UpdateWageAdjustments(Action<List<WageAdjustment>> mutate) => store.Update(WageAdjustmentsFile, () => new List<WageAdjustment>(), mutate);
 
         public void Clear() => store.Clear();
 

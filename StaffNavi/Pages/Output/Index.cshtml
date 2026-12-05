@@ -65,6 +65,13 @@
                                 }
                             </select>
                         </div>
+                        <div class="col-md-6" data-for="ledger" style="display: none">
+                            <label class="form-label">作成元</label>
+                            <select class="form-select" name="source" disabled>
+                                <option value="">本システムの計算（補正・修正後）</option>
+                                <option value="payroll">給与計算書（スタッフナビゲーター）</option>
+                            </select>
+                        </div>
                         <div class="col-md-6">
                             <label class="form-label">就業先（SS）</label>
                             <select class="form-select" name="site">
@@ -104,62 +111,102 @@
         @if (Model.Months.Count > 0)
         {
             <div class="panel">
-                <div class="panel-title"><h2>スタッフナビゲーター連携用CSV</h2></div>
-                <p class="small text-muted">スタッフナビゲーターの取込・出力形式と同じ項目で出力します（Shift_JIS、1行目は項目名）。</p>
+                <div class="panel-title"><h2>データ出力（CSV・Excel）</h2></div>
                 <div class="row g-3">
                     <div class="col-md-6">
                         <form method="get" class="tile h-100">
-                            <input type="hidden" name="handler" value="SnAttendance" />
-                            <span class="tile-head">@Icons.Svg("upload", 18, "blue") 勤怠データCSV（取込用）</span>
-                            <span class="tile-sub mb-2">補正後の勤怠（日数・時間）を、スタッフ×受注ごとに、スタッフナビゲーターの「給与管理｜勤怠データCSVファイル取込」で取り込める形式で出力します。</span>
-                            <div class="d-flex gap-2 mt-auto">
-                                <select class="form-select form-select-sm" name="month">
-                                    @foreach (var m in Model.Months)
-                                    {
-                                        <option value="@m">@Fmt.Month(m)</option>
-                                    }
-                                </select>
-                                <select class="form-select form-select-sm" name="site">
-                                    <option value="">全就業先</option>
-                                    @foreach (var s in Model.Sites)
-                                    {
-                                        <option value="@s">@s</option>
-                                    }
-                                </select>
-                                <button class="btn btn-sm btn-primary text-nowrap" type="submit">@Icons.Svg("download", 14) 出力</button>
+                            <input type="hidden" name="handler" value="SnLedger" />
+                            <span class="tile-head">@Icons.Svg("ledger", 18, "blue") 賃金台帳データ（全スタッフ）</span>
+                            <span class="tile-sub mb-2">全スタッフの賃金台帳を、先方の賃金台帳Excel（csvシート）と同じ項目で出力します。Excelの場合は、一覧のシートに加えて、スタッフごとに「印刷用」と同じ並びのシートを作成します。</span>
+                            <div class="row g-2 mt-auto">
+                                <div class="col-6">
+                                    <select class="form-select form-select-sm" name="year">
+                                        @foreach (var y in Model.Years)
+                                        {
+                                            <option value="@y">@(y)年</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <select class="form-select form-select-sm" name="site">
+                                        <option value="">全就業先</option>
+                                        @foreach (var s in Model.Sites)
+                                        {
+                                            <option value="@s">@s</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <select class="form-select form-select-sm" name="source">
+                                        <option value="">本システムの計算（補正・修正後）</option>
+                                        <option value="payroll">給与計算書（スタッフナビゲーター）</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 d-flex gap-3 align-items-center">
+                                    <div class="form-check form-check-inline m-0"><input class="form-check-input" type="radio" name="format" value="csv" id="fmtCsv" checked /><label class="form-check-label" for="fmtCsv">CSV</label></div>
+                                    <div class="form-check form-check-inline m-0"><input class="form-check-input" type="radio" name="format" value="excel" id="fmtExcel" /><label class="form-check-label" for="fmtExcel">Excel（.xlsx）</label></div>
+                                    <button class="btn btn-sm btn-primary text-nowrap ms-auto" type="submit">@Icons.Svg("download", 14) 出力</button>
+                                </div>
                             </div>
                         </form>
                     </div>
                     <div class="col-md-6">
-                        <form method="get" class="tile h-100">
-                            <input type="hidden" name="handler" value="SnLedger" />
-                            <span class="tile-head">@Icons.Svg("ledger", 18, "blue") 賃金台帳CSV</span>
-                            <span class="tile-sub mb-2">全スタッフの賃金台帳を、先方の賃金台帳Excel（csvシート）と同じ61項目で出力します。Excelに貼り付ける作業が不要になります。</span>
-                            <div class="d-flex gap-2 mt-auto">
-                                <select class="form-select form-select-sm" name="year">
-                                    @foreach (var y in Model.Years)
-                                    {
-                                        <option value="@y">@(y)年</option>
-                                    }
-                                </select>
-                                <select class="form-select form-select-sm" name="site">
-                                    <option value="">全就業先</option>
-                                    @foreach (var s in Model.Sites)
-                                    {
-                                        <option value="@s">@s</option>
-                                    }
-                                </select>
-                                <button class="btn btn-sm btn-primary text-nowrap" type="submit">@Icons.Svg("download", 14) 出力</button>
+                        <form method="get" class="tile h-100" asp-page="/Timesheet/Index">
+                            <input type="hidden" name="handler" value="Csv" />
+                            <span class="tile-head">@Icons.Svg("calendar", 18, "blue") 勤務表・賃金データ（月別）</span>
+                            <span class="tile-sub mb-2">補正後の勤務表（日別）を出力します。Excelの場合は、スタッフごとの賃金（計算結果・修正後）のシートも作成します。</span>
+                            <div class="row g-2 mt-auto">
+                                <div class="col-6">
+                                    <select class="form-select form-select-sm" name="month">
+                                        @foreach (var m in Model.Months)
+                                        {
+                                            <option value="@m">@Fmt.Month(m)</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <select class="form-select form-select-sm" name="site">
+                                        <option value="">全就業先</option>
+                                        @foreach (var s in Model.Sites)
+                                        {
+                                            <option value="@s">@s</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-12 d-flex gap-3 align-items-center">
+                                    <div class="form-check form-check-inline m-0"><input class="form-check-input" type="radio" name="format" value="csv" id="tsCsv" /><label class="form-check-label" for="tsCsv">CSV</label></div>
+                                    <div class="form-check form-check-inline m-0"><input class="form-check-input" type="radio" name="format" value="excel" id="tsExcel" checked /><label class="form-check-label" for="tsExcel">Excel（.xlsx）</label></div>
+                                    <button class="btn btn-sm btn-primary text-nowrap ms-auto" type="submit">@Icons.Svg("download", 14) 出力</button>
+                                </div>
                             </div>
                         </form>
                     </div>
                 </div>
-                <div class="note-box mt-3">
-                    @Icons.Svg("help", 18)
-                    <div>勤怠データCSVをスタッフナビゲーターで取り込むときは、取込画面のオプション「1行目を無視する」をONにしてください。受注番号は、取り込んだタイムシートの受注番号をそのまま出力します（掛け持ちのスタッフは受注ごとに行が分かれます）。</div>
-                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-title"><h2>スタッフナビゲーターに戻す勤怠データCSV <span class="pill pill-gray fw-normal">現在の運用では使用しません</span></h2></div>
+                <p class="small text-muted">現在は、スタッフナビゲーターから取り込んだデータをもとに本システムを並行稼働させる運用のため、補正結果はスタッフナビゲーターに戻しません。将来、戻す運用にする場合に備えて、スタッフナビゲーターの「給与管理｜勤怠データCSVファイル取込」の形式（Shift_JIS）で出力できるようにしています。</p>
+                <form method="get" class="d-flex gap-2 flex-wrap">
+                    <input type="hidden" name="handler" value="SnAttendance" />
+                    <select class="form-select form-select-sm w-auto" name="month">
+                        @foreach (var m in Model.Months)
+                        {
+                            <option value="@m">@Fmt.Month(m)</option>
+                        }
+                    </select>
+                    <select class="form-select form-select-sm w-auto" name="site">
+                        <option value="">全就業先</option>
+                        @foreach (var s in Model.Sites)
+                        {
+                            <option value="@s">@s</option>
+                        }
+                    </select>
+                    <button class="btn btn-sm btn-outline-secondary text-nowrap" type="submit">@Icons.Svg("download", 14) 勤怠データCSVを出力</button>
+                </form>
             </div>
         }
+
     </div>
     <div class="col-xl-5">
         <div class="panel">

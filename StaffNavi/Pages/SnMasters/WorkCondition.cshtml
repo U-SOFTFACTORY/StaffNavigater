@@ -1,0 +1,105 @@
+@page
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "WorkCondition";
+    string[] week = ["月", "火", "水", "木", "金", "土", "日", "祝"];
+}
+
+<div class="sn-win mb-3">
+    <div class="sn-titlebar"><span>就業データマスタ登録 [最終更新日時 2026/11/02 10:00:00 最終更新担当者 マネージャー]</span><span class="sn-x">✕</span></div>
+    <div class="sn-toolbar">
+        <label class="sn-chk"><input type="radio" name="sc" checked />共通</label>
+        <label class="sn-chk ms-2"><input type="radio" name="sc" />クライアント</label><input class="sn-in w6" /><button class="sn-btn mini" type="button">…</button>
+    </div>
+    <div class="sn-body">
+        <div class="sn-cols">
+            <div class="sn-left" style="width: 210px">
+                <div class="d-flex justify-content-between"><span>就業データ一覧</span><input class="sn-in w3 num" value="3" readonly /></div>
+                <div class="sn-scroll" style="height: 150px">
+                    <table class="sn-grid sn-list">
+                        <thead><tr><th>*番号</th><th>名称</th></tr></thead>
+                        <tbody><tr class="sel"><td>1</td><td>SS 日勤</td></tr><tr><td>2</td><td>SS 夜勤</td></tr><tr><td>3</td><td>SS 早番・遅番</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="sn-right">
+                <div class="sn-toolbar mb-2" style="border: 0; padding: 0; background: none">
+                    <span class="sn-tb nav">|◀</span><span class="sn-tb nav">◀</span><span class="sn-tb nav">▶</span><span class="sn-tb nav">▶|</span>
+                    <span class="sn-tb" data-sn-save>@Icons.Svg("plus", 16)新規</span><span class="sn-tb" data-sn-save>@Icons.Svg("file", 16)コピー</span><span class="sn-tb" data-sn-save>✕<br />削除</span>
+                </div>
+                <div class="sn-row"><span class="sn-req">番号:</span><input class="sn-in w3" value="1" /><button class="sn-btn mini" type="button">再取得</button><span class="sn-req ms-3">名称:</span><input class="sn-in w16" value="SS 日勤" /></div>
+                <fieldset class="sn-group mt-2">
+                    <legend>就業データ1</legend>
+                    <div style="overflow-x: auto">
+                        <table class="sn-grid" style="width: auto; background: transparent">
+                            <thead><tr><th>項目名</th><th>就業時間帯</th><th>就業日<br />@string.Join(" ", week)</th><th>休憩時間帯1・2</th><th>休憩時間帯3・4</th><th>時間外勤務</th><th>深夜時間帯</th><th>深夜残業</th></tr></thead>
+                            <tbody>
+                                <tr>
+                                    <td><input class="sn-in w8" value="基本" /></td>
+                                    <td class="sn-calc"><input class="sn-in w4" value="09:00" />〜<input class="sn-in w4" value="18:00" /></td>
+                                    <td>@foreach (var d in week) { <input type="checkbox" checked="@(d != "日" && d != "祝")" class="me-1" /> }</td>
+                                    <td class="sn-calc"><input class="sn-in w4" value="12:00" />〜<input class="sn-in w4" value="13:00" /><br /><input class="sn-in w4" value="00:00" />〜<input class="sn-in w4" value="00:00" /></td>
+                                    <td><input class="sn-in w4" value="00:00" />〜<input class="sn-in w4" value="00:00" /><br /><input class="sn-in w4" value="00:00" />〜<input class="sn-in w4" value="00:00" /></td>
+                                    <td class="sn-calc">請求:<input class="sn-in w4" value="08:00" /><select class="sn-in w3"><option>以上</option></select><br />給与:<input class="sn-in w4" value="08:00" /><select class="sn-in w3"><option>以上</option></select></td>
+                                    <td class="sn-calc">請求:<input class="sn-in w4" value="22:00" />〜<input class="sn-in w4" value="29:00" /><br />給与:<input class="sn-in w4" value="22:00" />〜<input class="sn-in w4" value="29:00" /></td>
+                                    <td><label class="sn-chk"><input type="checkbox" />無</label><br /><label class="sn-chk"><input type="checkbox" />無</label></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="small text-muted mt-1">（就業データ2〜6も同じ形式。受注データ登録の「就業時間」の初期値になります）</div>
+                </fieldset>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="sn-win">
+            <div class="sn-titlebar"><span>就業日、休日マスタ登録</span><span class="sn-x">✕</span></div>
+            <div class="sn-body">
+                <div class="sn-cols">
+                    <div class="sn-left" style="width: 170px">
+                        <div>一覧</div>
+                        <div class="sn-scroll" style="height: 150px"><table class="sn-grid sn-list"><thead><tr><th>*番号</th><th>名称</th></tr></thead><tbody><tr class="sel"><td>1</td><td>シフト制</td></tr><tr><td>2</td><td>通常勤務</td></tr></tbody></table></div>
+                    </div>
+                    <div class="sn-right" style="flex-basis: 200px">
+                        <div class="sn-row"><span class="sn-req">番号:</span><input class="sn-in w3" value="1" /></div>
+                        <div class="sn-row"><span class="sn-req">名称:</span><input class="sn-in w12" value="シフト制" /></div>
+                        <div class="fw-bold mt-2">就業日</div><input class="sn-in wfull" value="シフトによる" />
+                        <div class="fw-bold mt-2">休日</div><input class="sn-in wfull" value="シフトによる（4週4休以上）" />
+                    </div>
+                </div>
+            </div>
+            <div class="sn-foot"><button class="sn-btn" type="button" data-sn-save>更新</button><button class="sn-btn" type="button">取消</button></div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="sn-win">
+            <div class="sn-titlebar"><span>時間外勤務、休日勤務マスタ登録</span><span class="sn-x">✕</span></div>
+            <div class="sn-body">
+                <div class="sn-cols">
+                    <div class="sn-left" style="width: 170px">
+                        <div>一覧</div>
+                        <div class="sn-scroll" style="height: 150px"><table class="sn-grid sn-list"><thead><tr><th>*番号</th><th>名称</th></tr></thead><tbody><tr class="sel"><td>1</td><td>36協定（一般）</td></tr></tbody></table></div>
+                    </div>
+                    <div class="sn-right" style="flex-basis: 200px">
+                        <div class="sn-row"><span class="sn-req">番号:</span><input class="sn-in w3" value="1" /></div>
+                        <div class="sn-row"><span class="sn-req">名称:</span><input class="sn-in w12" value="36協定（一般）" /></div>
+                        <div class="fw-bold mt-2">時間外勤務</div><input class="sn-in wfull sn-calc" value="1日4時間迄、1箇月45時間迄、1年間で360時間迄" />
+                        <div class="fw-bold mt-2">休日勤務</div><input class="sn-in wfull sn-calc" value="4週当たり法定休日内の1日迄" />
+                    </div>
+                </div>
+            </div>
+            <div class="sn-foot"><button class="sn-btn" type="button" data-sn-save>更新</button><button class="sn-btn" type="button">取消</button></div>
+        </div>
+    </div>
+</div>
+
+@section Notes {
+    <div class="small text-muted mt-2">
+        スタッフナビゲーターでは、時間外勤務・休日勤務は契約書に印字する文言です（P421「給与・請求処理への影響はありません」）。
+        本システムでは同じ画面で、36協定の上限（月45時間など）の確認に使う時間数も持たせる想定です（打合せで確認）。
+    </div>
+}

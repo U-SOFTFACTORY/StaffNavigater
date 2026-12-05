@@ -1,0 +1,78 @@
+@model List<InsuranceCheckRow>
+@{
+    string[] labels = ["健康保険", "介護保険", "厚生年金", "雇用保険"];
+    var differs = Model.Count(r => r.Status == InsuranceCheckStatus.Differs);
+    var missing = Model.Count(r => r.Status == InsuranceCheckStatus.Missing);
+    var match = Model.Count(r => r.Status == InsuranceCheckStatus.Match);
+}
+<div class="stat-chips mb-2">
+    <div class="stat-chip"><span class="label">一致</span><span class="value">@match 名</span></div>
+    <div class="stat-chip"><span class="label">金額が違う</span><span class="value @(differs > 0 ? "text-danger" : "")">@differs 名</span></div>
+    <div class="stat-chip"><span class="label">一覧にない</span><span class="value @(missing > 0 ? "text-warning" : "")">@missing 名</span></div>
+</div>
+<div class="table-wrap" style="max-height: 560px">
+    <table class="table table-app table-sm insurance-check">
+        <thead>
+            <tr>
+                <th rowspan="2">スタッフ</th><th rowspan="2">照合結果</th>
+                @foreach (var l in labels)
+                {
+                    <th colspan="2" class="text-center">@l</th>
+                }
+                <th rowspan="2" class="num">本人負担 合計<div class="small fw-normal">（ｽﾀｯﾌﾅﾋﾞ）</div></th>
+                <th rowspan="2" class="num">事業主負担 合計<div class="small fw-normal">（ｽﾀｯﾌﾅﾋﾞ）</div></th>
+            </tr>
+            <tr>
+                @foreach (var _ in labels)
+                {
+                    <th class="num small fw-normal">本システム</th><th class="num small fw-normal">ｽﾀｯﾌﾅﾋﾞ</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var r in Model)
+            {
+                <tr class="@(r.Status == InsuranceCheckStatus.Differs ? "row-warning" : "")">
+                    <td class="text-nowrap">@r.Staff.Name<div class="small text-muted">@r.Staff.EmployeeNo @(r.Staff.HealthInsured ? $"健保{r.Staff.HealthGrade}等級" : "社保未加入")</div></td>
+                    <td class="text-nowrap">
+                        @switch (r.Status)
+                        {
+                            case InsuranceCheckStatus.Differs: <span class="pill pill-red">金額が違う</span> break;
+                            case InsuranceCheckStatus.Missing: <span class="pill pill-orange">一覧にない</span> break;
+                            case InsuranceCheckStatus.NoTimesheet: <span class="pill pill-gray">勤務表なし</span> break;
+                            default: <span class="pill pill-green">一致</span> break;
+                        }
+                    </td>
+                    @if (r.Diffs.Count > 0)
+                    {
+                        foreach (var d in r.Diffs)
+                        {
+                            <td class="num @(d.Differs ? "text-danger fw-bold" : "text-muted")">@Fmt.Yen(d.Calculated)</td>
+                            <td class="num @(d.Differs ? "text-danger fw-bold" : "")">@Fmt.Yen(d.Imported)</td>
+                        }
+                    }
+                    else if (r.Master != null)
+                    {
+                        <td class="num text-muted">@Fmt.Yen(r.Master.HealthInsurance + r.Master.ChildSupport)</td><td class="num">-</td>
+                        <td class="num text-muted">@Fmt.Yen(r.Master.CareInsurance)</td><td class="num">-</td>
+                        <td class="num text-muted">@Fmt.Yen(r.Master.Pension)</td><td class="num">-</td>
+                        <td class="num text-muted">@Fmt.Yen(r.Master.EmploymentInsurance)</td><td class="num">-</td>
+                    }
+                    else
+                    {
+                        <td class="num">-</td><td class="num">@Fmt.Yen(r.Record!.Health)</td>
+                        <td class="num">-</td><td class="num">@Fmt.Yen(r.Record.Care)</td>
+                        <td class="num">-</td><td class="num">@Fmt.Yen(r.Record.Pension + r.Record.PensionFund)</td>
+                        <td class="num">-</td><td class="num">@Fmt.Yen(r.Record.Employment)</td>
+                    }
+                    <td class="num">@(r.Record != null ? Fmt.Yen(r.Record.Total) : "-")</td>
+                    <td class="num">@(r.Record != null ? Fmt.Yen(r.Record.EmployerTotal) : "-")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<div class="small text-muted mt-2">
+    「本システム」はマスタの料率（健康保険は都道府県別）とスタッフ情報の等級・加入状況で計算した本人負担額です。健康保険は子ども・子育て支援金を含めて比べています。
+    雇用保険は本システムで計算した総支給額にもとづくため、勤務表の補正・賃金の修正があると違いが出ることがあります。
+</div>

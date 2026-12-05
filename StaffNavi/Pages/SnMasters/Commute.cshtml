@@ -1,0 +1,47 @@
+@page
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "Commute";
+    var newer = HttpContext.Request.Query["d"] != "2016";
+    // 交通用具の非課税限度額（2016/01/01：マニュアルP128の画面例、2025/04/01：令和7年度税制改正後）
+    (int Km, int Limit)[] rows = newer
+        ? [(0, 0), (2, 4_200), (10, 7_300), (15, 13_500), (25, 19_700), (35, 25_900), (45, 32_300), (55, 38_700)]
+        : [(0, 0), (2, 4_200), (10, 7_100), (15, 12_900), (25, 18_700), (35, 24_400), (45, 28_000), (55, 31_600)];
+}
+
+<div class="sn-win small">
+    <div class="sn-titlebar"><span>通勤手当非課税額マスタ登録</span><span class="sn-x">✕</span></div>
+    <div class="sn-toolbar">
+        <form method="get" class="d-flex align-items-center gap-1">
+            <span>適用開始日:</span>
+            <select class="sn-in w8 sn-calc" name="d" onchange="this.form.submit()">
+                <option value="2025" selected="@newer">2025/04/01</option>
+                <option value="2016" selected="@(!newer)">2016/01/01</option>
+            </select>
+        </form>
+        <span class="ms-auto">適用開始日追加日: @(newer ? "2025/11/20" : "2021/07/14")</span>
+        <button class="sn-btn" type="button" data-sn-save>OK</button>
+    </div>
+    <div class="sn-body">
+        <div class="mb-2">交通区分</div>
+        <div class="sn-row"><span class="sn-lbl w6">交通機関:</span><span>交通機関・有料道路の利用者に支給する通勤手当<br />交通機関の利用者に支給する通勤用定期乗車券</span></div>
+        <div class="sn-row"><span class="sn-lbl w6"></span>非課税限度額 <input class="sn-in w6 num sn-calc" value="150,000" />円</div>
+        <div class="sn-row align-items-start mt-2">
+            <span class="sn-lbl w6">交通用具:</span><span style="width: 9em">マイカーや自転車の利用者に支給する通勤手当</span>
+            <table class="sn-grid sn-calc" style="width: auto">
+                <thead><tr><th>通勤距離(片道/km以上)</th><th>非課税限度額</th></tr></thead>
+                <tbody>
+                    @foreach (var r in rows)
+                    {
+                        <tr><td class="num">@r.Km</td><td class="num">@Fmt.Yen(r.Limit)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="text-end small mt-2">※非課税限度額は1ヶ月当たりの限度額です</div>
+    </div>
+</div>
+
+@section Notes {
+    <div class="small text-muted mt-2">交通費のうち、この限度額を超える分は課税対象（所得税の計算対象）になります。2025年の改正（2025/4/1から適用）のように、法改正のたびに適用開始日を追加します。</div>
+}

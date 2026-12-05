@@ -1,0 +1,256 @@
+@page
+@inject LaborRepository Repo
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "Basic";
+    var s = Repo.GetSettings();
+    var rates = Repo.GetInsuranceRates().MaxBy(r => r.FiscalYear)!;
+    string P(decimal v) => (v * 100).ToString("0.#");
+    string PerMille(decimal v) => (v * 1000).ToString("0.##");
+    string[] taxable = ["課税他1", "課税他2", "課税他3", "課税他4", "課税他5", "課税他6", "課税他7", "課税他8", "課税他9", "課税他10"];
+    string[] nonTaxable = ["出張交通費", "立替金", "非課税他3", "非課税他4", "非課税他5"];
+    string[] deductions = ["控除1", "控除2", "控除3", "控除4", "控除5", "控除6", "控除7", "控除8", "控除9", "控除10"];
+}
+
+<div class="sn-win">
+    <div class="sn-titlebar"><span>基本マスタ登録</span><span class="sn-x">✕</span></div>
+    <div class="sn-body">
+        <div class="sn-cols">
+            <div class="sn-left" style="width: 330px">
+                <fieldset class="sn-group">
+                    <legend>会社情報</legend>
+                    <div class="sn-row"><span class="sn-lbl w7">法人番号:</span><input class="sn-in w12" value="" /></div>
+                    <div class="sn-row"><span class="sn-lbl w7">名称:</span><input class="sn-in w16" value="@s.CompanyName" /></div>
+                    <div class="sn-row"><span class="sn-lbl w7">事業所名(外):</span><input class="sn-in w16" value="本社" /></div>
+                    <div class="sn-row"><span class="sn-lbl w7">郵便番号:</span><input class="sn-in w5" value="000-0000" /><button class="sn-btn mini" type="button">検索</button><button class="sn-btn mini" type="button">逆検索</button></div>
+                    <div class="sn-row"><span class="sn-lbl w7">所在地:</span><input class="sn-in w16" value="東京都千代田区サンプル1-2-3" /></div>
+                    <div class="sn-row"><span class="sn-lbl w7"></span><input class="sn-in w16" value="サンプルビル" /></div>
+                    <div class="sn-row"><span class="sn-lbl w7">電話＆FAX:</span><input class="sn-in w8" value="03-0000-0000" /><input class="sn-in w8" value="03-0000-0001" /></div>
+                    <div class="sn-row"><span class="sn-lbl w7">代表者名:</span><input class="sn-in w16" value="代表取締役 見本 太郎" /></div>
+                    <div class="sn-row"><span class="sn-lbl w7">許可番号:</span><input class="sn-in w10" value="" /><span>(人材派遣)</span></div>
+                    <div class="sn-row"><span class="sn-lbl w7">決算日:</span><select class="sn-in w3"><option>3</option></select>月<select class="sn-in w4"><option>月末</option></select>日</div>
+                    <div class="sn-row"><span class="sn-lbl w7">料金明示:</span><label class="sn-chk"><input type="radio" name="fee" />派遣料金</label><label class="sn-chk"><input type="radio" name="fee" checked />平均額</label></div>
+                </fieldset>
+                <fieldset class="sn-group">
+                    <legend>派遣元情報</legend>
+                    <div class="sn-sub">[派遣元責任者]</div>
+                    <div class="sn-row"><span class="sn-lbl w6">部署名:</span><input class="sn-in w12" value="管理部" /></div>
+                    <div class="sn-row"><span class="sn-lbl w6">担当者:</span><input class="sn-in w8" value="見本 一郎" /></div>
+                    <div class="sn-sub">[派遣元苦情処理担当者]</div>
+                    <div class="sn-row"><span class="sn-lbl w6">部署名:</span><input class="sn-in w12" value="管理部" /></div>
+                    <div class="sn-row"><span class="sn-lbl w6">担当者:</span><input class="sn-in w8" value="見本 花子" /></div>
+                </fieldset>
+                <div class="small text-muted">※会社情報・派遣元情報は帳票の印字用です（計算には使いません）。</div>
+            </div>
+
+            <div class="sn-right" data-sn-tabs>
+                <div class="sn-tabs">
+                    <span class="sn-tab dim" title="給与振込データを作る場合に追加">取引先銀行</span>
+                    <a class="sn-tab active" href="#" data-sn-tab="salary">給与関連</a>
+                    <a class="sn-tab" href="#" data-sn-tab="tax">税</a>
+                    <a class="sn-tab" href="#" data-sn-tab="ins">保険料</a>
+                    <a class="sn-tab" href="#" data-sn-tab="price">単価</a>
+                    <span class="sn-tab dim">初期値</span>
+                    <span class="sn-tab dim">旧姓設定</span>
+                    <span class="sn-tab dim">メール</span>
+                    <span class="sn-tab dim">プロキシ</span>
+                    <span class="sn-tab dim">Navi電子申請</span>
+                </div>
+                <div class="sn-tabpanel">
+                    @* ===== 給与関連タブ（P48） ===== *@
+                    <div class="sn-tabpane active" data-sn-pane="salary">
+                        <div class="sn-row">
+                            <span class="sn-lbl">給与計算端数:</span><select class="sn-in w6 sn-calc"><option>切り捨て</option><option>四捨五入</option><option>切り上げ</option></select>
+                            <span class="sn-lbl ms-3">控除計算端数:</span><select class="sn-in w6 sn-calc"><option>切り捨て</option><option>四捨五入</option><option>切り上げ</option></select>
+                        </div>
+                        <div class="sn-row"><span class="sn-lbl">有給休暇付与:</span><label class="sn-chk"><input type="radio" name="pl" checked />自動付与</label><label class="sn-chk"><input type="radio" name="pl" />手入力</label></div>
+                        <div class="sn-row"><span class="sn-lbl" style="width: 7em">起算日:</span><select class="sn-in w12"><option>初回締期間開始日</option></select></div>
+                        <div class="sn-row"><span class="sn-lbl">稼働時間:</span><label class="sn-chk"><input type="radio" name="wt" />単位時間計算</label><label class="sn-chk"><input type="radio" name="wt" checked />実時間計算</label></div>
+                        <div class="sn-row sn-calc" style="display: inline-flex; padding: 1px 4px"><span class="sn-lbl">割増自動計算:</span><label class="sn-chk"><input type="radio" name="ac" checked />使用する</label><label class="sn-chk"><input type="radio" name="ac" />使用しない</label></div>
+                        <fieldset class="sn-group mt-2">
+                            <legend>月2回支払の場合</legend>
+                            <div class="sn-row"><span class="sn-lbl">住民税徴収:</span><select class="sn-in w5"><option>1回目</option></select><span class="sn-lbl ms-2">社会保険料徴収:</span><select class="sn-in w5"><option>1回目</option></select></div>
+                            <div class="sn-row"><span class="sn-lbl">交通費定額:</span><select class="sn-in w5"><option>2回目</option></select></div>
+                            <div class="sn-row"><span class="sn-lbl">所得税徴収:</span><select class="sn-in w16"><option>① 1.倍額計算後1/2　2.差額</option></select></div>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>給与明細書</legend>
+                            <div class="sn-row"><span class="sn-lbl">支払日が休日の場合:</span><select class="sn-in w6"><option>前営業日</option></select></div>
+                            <div class="sn-row"><span class="sn-lbl">前払金名称:</span><input class="sn-in w10" value="給与前払い" /></div>
+                        </fieldset>
+                        <div class="row g-2">
+                            <div class="col-lg-7">
+                                <fieldset class="sn-group">
+                                    <legend>その他課税手当</legend>
+                                    <table class="sn-grid" style="width: auto; background: transparent">
+                                        <thead><tr><th></th><th>名称</th><th>雇保外</th><th>割計外</th><th>算定外</th></tr></thead>
+                                        <tbody>
+                                            @for (var i = 0; i < 5; i++)
+                                            {
+                                                <tr><td>@(i + 1)</td><td><input class="sn-in w8" value="@taxable[i]" /></td><td class="text-center"><input type="checkbox" class="sn-calc" /></td><td class="text-center"><input type="checkbox" class="sn-calc" /></td><td class="text-center"><input type="checkbox" /></td></tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                    <div class="small text-muted mt-1">（6〜10も同じ形式）雇保外＝雇用保険の対象外、割計外＝割増基礎単価の対象外</div>
+                                </fieldset>
+                                <fieldset class="sn-group">
+                                    <legend>その他非課税手当</legend>
+                                    <table class="sn-grid" style="width: auto">
+                                        <thead><tr><th></th><th>名称</th><th>雇保外</th><th>割計外</th><th>算定外</th></tr></thead>
+                                        <tbody>
+                                            @for (var i = 0; i < nonTaxable.Length; i++)
+                                            {
+                                                <tr><td>@(i + 1)</td><td><input class="sn-in w8" value="@nonTaxable[i]" /></td><td class="text-center"><input type="checkbox" checked="@(i < 2)" /></td><td class="text-center"><input type="checkbox" /></td><td class="text-center"><input type="checkbox" checked="@(i < 2)" /></td></tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </fieldset>
+                            </div>
+                            <div class="col-lg-5">
+                                <fieldset class="sn-group">
+                                    <legend>所定労働</legend>
+                                    <div class="sn-row"><span>1日の所定労働時間:</span><input class="sn-in w4 num sn-calc" value="08:00" /></div>
+                                    <div class="sn-row"><span>年間所定労働日数:</span><input class="sn-in w4 num sn-calc" value="0" />日</div>
+                                </fieldset>
+                                <fieldset class="sn-group">
+                                    <legend>割増自動計算</legend>
+                                    <div class="sn-row">深夜単価計算方法:</div>
+                                    <div class="sn-row"><label class="sn-chk"><input type="radio" name="nt" />タイプ1</label></div>
+                                    <div class="sn-row"><label class="sn-chk sn-calc"><input type="radio" name="nt" checked />タイプ2</label></div>
+                                </fieldset>
+                                <fieldset class="sn-group">
+                                    <legend>控除</legend>
+                                    @for (var i = 0; i < 5; i++)
+                                    {
+                                        <div class="sn-row"><span style="width: 1.2em">@(i + 1)</span><input class="sn-in w8" value="@deductions[i]" /></div>
+                                    }
+                                </fieldset>
+                            </div>
+                        </div>
+                    </div>
+
+                    @* ===== 税タブ（P52） ===== *@
+                    <div class="sn-tabpane" data-sn-pane="tax">
+                        <div class="sn-row sn-calc" style="display: inline-flex; padding: 1px 4px"><span>所得税計算:</span><label class="sn-chk"><input type="radio" name="tx" checked />税額表から取得</label><label class="sn-chk"><input type="radio" name="tx" />電算機計算による算出</label></div>
+                        <div class="d-flex gap-2 flex-wrap mt-1">
+                            <fieldset class="sn-group">
+                                <legend>消費税</legend>
+                                <div class="sn-row">消費税率:<input class="sn-in w3 num" value="10" />%　軽減税率:<input class="sn-in w3 num" value="8" />%</div>
+                            </fieldset>
+                            <fieldset class="sn-group">
+                                <legend>住民税</legend>
+                                <div class="sn-row">徴収日:<select class="sn-in w5 sn-calc"><option>支払日</option><option>締日</option></select></div>
+                            </fieldset>
+                        </div>
+                        <fieldset class="sn-group">
+                            <legend>所得税（電算機計算の特例）</legend>
+                            <div class="sn-sub">【甲欄】</div>
+                            @foreach (var (over, rate) in new[] { ("860,000", "23.483"), ("970,000", "33.693"), ("1,720,000", "40.84"), ("3,550,000", "45.945") })
+                            {
+                                <div class="sn-row"><input class="sn-in w6 num" value="@over" />円を超える金額の税率:<input class="sn-in w4 num" value="@rate" />%</div>
+                            }
+                            <div class="sn-sub">【乙欄】</div>
+                            <div class="sn-row">税額表の下限未満の金額の税率:<input class="sn-in w4 num" value="3.063" />%</div>
+                            <div class="small text-muted mt-1">※「電算機計算による算出」を選んだ場合に使う税率です。表示値はマニュアルの画面例で、実際は年分ごとに国税庁の値で更新します。</div>
+                        </fieldset>
+                    </div>
+
+                    @* ===== 保険料タブ（P53） ===== *@
+                    <div class="sn-tabpane" data-sn-pane="ins">
+                        <fieldset class="sn-group">
+                            <legend>厚生年金</legend>
+                            <div class="sn-row">厚生年金基金:<label class="sn-chk"><input type="checkbox" />加入</label></div>
+                            <div class="sn-row">児童手当拠出金料率: 事業主<input class="sn-in w3 num" value="3.6" />/1000 <span class="sn-note-mark">現在の名称は「子ども・子育て拠出金」（事業主のみ負担）</span></div>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>雇用保険</legend>
+                            <div class="sn-row"><span class="sn-lbl w10">事業所番号:</span><input class="sn-in w4" />-<input class="sn-in w5" />-<input class="sn-in" style="width: 2em" /></div>
+                            <div class="sn-row"><span class="sn-lbl w10">雇用保険料率: 被保険者</span><input class="sn-in w4 num sn-calc" value="@PerMille(rates.EmploymentRate)" />/1000</div>
+                            <div class="sn-row"><span class="sn-lbl w10">事業主</span><input class="sn-in w4 num" value="@PerMille(rates.EmploymentEmployerRate)" />/1000</div>
+                            <div class="sn-row"><span class="sn-lbl w10">労災保険料率: 事業主</span><input class="sn-in w4 num" value="3" />/1000</div>
+                            <div class="sn-row"><span class="sn-lbl w10">被保険者計算時端数:</span><select class="sn-in w10 sn-calc"><option>50銭以下切り捨て</option><option>切り捨て</option><option>切り上げ</option></select></div>
+                            <div class="sn-row"><span class="sn-lbl w10">事業主計算時端数:</span><select class="sn-in w10"><option>被保険者に合わせる</option></select></div>
+                        </fieldset>
+                        <fieldset class="sn-group sn-calc">
+                            <legend>社会保険料の徴収方法</legend>
+                            <div class="sn-row"><label class="sn-chk"><input type="radio" name="col" />社会保険が加入済みであれば徴収する</label></div>
+                            <div class="sn-row"><label class="sn-chk"><input type="radio" name="col" checked />社会保険 取得日/喪失日を参照して徴収する</label></div>
+                            <fieldset class="sn-group mt-1">
+                                <legend>翌月徴収／当月徴収の選択</legend>
+                                <label class="sn-chk me-3"><input type="radio" name="nm" checked />翌月徴収</label><label class="sn-chk"><input type="radio" name="nm" />当月徴収</label>
+                            </fieldset>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>社会保険届出設定</legend>
+                            <div class="sn-row">加入健康保険:<label class="sn-chk"><input type="radio" name="hk" checked />協会けんぽ</label><label class="sn-chk"><input type="radio" name="hk" />組合健保</label></div>
+                            <div class="small text-muted">（年金機構・組合健保の事業所整理記号、届出の出力設定は電子申請用のため省略可）</div>
+                        </fieldset>
+                    </div>
+
+                    @* ===== 単価タブ（P55） ===== *@
+                    <div class="sn-tabpane" data-sn-pane="price">
+                        <fieldset class="sn-group sn-calc">
+                            <legend>時間外単価の掛率(0〜999%)</legend>
+                            <div class="d-flex gap-4 flex-wrap">
+                                <div>
+                                    <div class="sn-row"><span class="sn-lbl w6">基本:</span><span class="ms-1">100 %</span></div>
+                                    <div class="sn-row"><span class="sn-lbl w6">普通残:</span><input class="sn-in w3 num" value="@P(s.OvertimeRate)" />%</div>
+                                    <div class="sn-row"><span class="sn-lbl w6">深夜:</span><input class="sn-in w3 num" value="@P(1 + s.NightRate)" />%</div>
+                                    <div class="sn-row"><span class="sn-lbl w6">深夜残:</span><input class="sn-in w3 num" value="@P(s.OvertimeRate + s.NightRate)" />%</div>
+                                    <div class="sn-row"><span class="sn-lbl w6">休出:</span><input class="sn-in w3 num" value="@P(s.HolidayRate)" />%</div>
+                                    <div class="sn-row"><span class="sn-lbl w6">有給時:</span><input class="sn-in w3 num" value="100" />%</div>
+                                </div>
+                                <div>
+                                    @for (var i = 1; i <= 4; i++)
+                                    {
+                                        <div class="sn-row"><span class="sn-lbl w8">@(i == 1 ? "その他時間外:1" : i.ToString())</span><input class="sn-in w3 num" value="0" />%</div>
+                                    }
+                                </div>
+                            </div>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>時間外単価計算</legend>
+                            <div class="sn-row">給与単価計算時端数:<select class="sn-in w6 sn-calc"><option>切り上げ</option><option>切り捨て</option><option>四捨五入</option></select></div>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>単価の名称</legend>
+                            <div class="d-flex gap-4 flex-wrap">
+                                <div>
+                                    @foreach (var n in new[] { "基本", "普通残", "深夜", "深夜残", "休出" })
+                                    {
+                                        <div class="sn-row"><span class="sn-lbl w6">@(n):</span><input class="sn-in w6" value="@n" /></div>
+                                    }
+                                </div>
+                                <div>
+                                    @for (var i = 1; i <= 4; i++)
+                                    {
+                                        <div class="sn-row"><span class="sn-lbl w8">@(i == 1 ? "その他時間外:1" : i.ToString())</span><input class="sn-in w6" value="時間外@(i)" /></div>
+                                    }
+                                </div>
+                            </div>
+                        </fieldset>
+                        <fieldset class="sn-group sn-calc">
+                            <legend>時間外割増</legend>
+                            <div class="sn-sub">[時間外労働45h〜60h]</div>
+                            <div class="sn-row"><label class="sn-chk"><input type="checkbox" />給与: 45h〜60hの割増単価を使用する</label></div>
+                            <div class="sn-row"><label class="sn-chk"><input type="checkbox" />請求: 45h〜60hの割増単価を使用する</label><span class="ms-2">掛け率:</span><input class="sn-in w3 num" value="0" />%</div>
+                            <div class="sn-sub">[時間外労働60h〜]</div>
+                            <div class="sn-row"><label class="sn-chk"><input type="checkbox" checked />給与: 60h〜の割増単価を使用する</label></div>
+                            <div class="sn-row"><label class="sn-chk"><input type="checkbox" />請求: 60h〜の割増単価を使用する</label><span class="ms-2">掛け率:</span><input class="sn-in w3 num" value="@P(s.Over60Rate - s.OvertimeRate)" />%</div>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>通勤交通費</legend>
+                            <div class="sn-row"><span class="sn-lbl w8">距離単価:</span><input class="sn-in w3 num" value="10" />円/Km</div>
+                            <div class="sn-row"><span class="sn-lbl w8">交通費計算端数:</span><select class="sn-in w6"><option>切り捨て</option></select></div>
+                        </fieldset>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="sn-foot"><button class="sn-btn" type="button" data-sn-save>OK</button><button class="sn-btn" type="button">キャンセル</button></div>
+</div>
+
+@section Notes {
+    <div class="small text-muted mt-2">グレーのタブ（取引先銀行・初期値・メールなど）は労務資料の作成に使わないため、作成しません。</div>
+}

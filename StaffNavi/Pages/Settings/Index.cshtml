@@ -3,109 +3,211 @@
 @{
     ViewData["Title"] = "設定";
     ViewData["Nav"] = "settings";
+    var today = DateOnly.FromDateTime(Clock.Now.DateTime);
 }
 
 <div class="page-head">
     <div>
         <h1 class="page-title">設定</h1>
-        <div class="page-sub">帳票に表示する事業所名と、労働時間・賃金の計算条件を設定します</div>
+        <div class="page-sub">労働時間・賃金の計算条件と、要確認にする条件を設定します。変更すると勤務表の賃金・賃金台帳はすぐに再計算されます</div>
     </div>
+    <a class="btn btn-outline-secondary" asp-page="/Masters/Index">@Icons.Svg("database", 16) マスタ（最低賃金・保険料率）</a>
 </div>
 
-<div class="row g-3">
-    <div class="col-xl-8">
-        <form class="panel" method="post" asp-page-handler="Save">
-            <div class="panel-title"><h2>基本・計算設定</h2></div>
-            <div class="row g-3">
-                <div class="col-md-8">
+<form method="post" asp-page-handler="Save">
+    <div class="row g-3">
+        <div class="col-xl-8">
+            <div class="note-box mb-3">
+                @Icons.Svg("help", 18)
+                <div>計算単位・割増率は、<b>スタッフナビゲーターの入力結果一覧CSVを取り込んでいないスタッフ・受注</b>にだけ使います。入力結果一覧を取り込んだ月は、スタッフナビゲーターと同じ単価・端数処理で計算します（<a asp-page="/Masters/Index" asp-route-tab="conditions">マスタ｜計算条件</a>で確認できます）。</div>
+            </div>
+            <div class="panel">
+                <div class="panel-title"><h2>計算単位（時間の端数処理）</h2></div>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="Input.RoundingUnit">計算単位</label>
+                        <select class="form-select" asp-for="Input.RoundingUnit">
+                            @foreach (var u in StaffNavi.Pages.Settings.IndexModel.RoundingUnits)
+                            {
+                                <option value="@u">@(u == 1 ? "1分（端数処理なし）" : u == 60 ? "1時間" : $"{u}分")</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="Input.RoundingMode">端数の処理</label>
+                        <select class="form-select" asp-for="Input.RoundingMode">
+                            @foreach (var m in Enum.GetValues<RoundingMode>())
+                            {
+                                <option value="@m">@StaffNavi.Pages.Settings.IndexModel.RoundingLabel(m)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="Input.RoundingTarget">端数処理の単位</label>
+                        <select class="form-select" asp-for="Input.RoundingTarget">
+                            @foreach (var t in Enum.GetValues<RoundingTarget>())
+                            {
+                                <option value="@t">@(StaffNavi.Pages.Settings.IndexModel.TargetLabel(t))（区分ごと）</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="form-text mt-2">基本・普通残・深夜・深夜残・休出の時間を、受注ごとに設定した単位で端数処理してから賃金を計算します（勤務表の打刻時刻は変更しません）。例：15分・切り捨て・1か月の合計 → 普通残 10:52 は 10:45 で計算。</div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-title"><h2>割増率</h2></div>
+                <div class="row g-3">
+                    <div class="col-sm-6 col-md-3">
+                        <label class="form-label" asp-for="Input.OvertimePercent">普通残（時間外）</label>
+                        <div class="input-group"><input class="form-control" asp-for="Input.OvertimePercent" asp-format="{0:0.###}" type="number" step="0.1" min="25" /><span class="input-group-text">%</span></div>
+                    </div>
+                    <div class="col-sm-6 col-md-3">
+                        <label class="form-label" asp-for="Input.Over60Percent">月60時間超の時間外</label>
+                        <div class="input-group"><input class="form-control" asp-for="Input.Over60Percent" asp-format="{0:0.###}" type="number" step="0.1" min="50" /><span class="input-group-text">%</span></div>
+                    </div>
+                    <div class="col-sm-6 col-md-3">
+                        <label class="form-label" asp-for="Input.NightPercent">深夜（22時～翌5時）</label>
+                        <div class="input-group"><input class="form-control" asp-for="Input.NightPercent" asp-format="{0:0.###}" type="number" step="0.1" min="25" /><span class="input-group-text">%</span></div>
+                    </div>
+                    <div class="col-sm-6 col-md-3">
+                        <label class="form-label" asp-for="Input.HolidayPercent">休日出勤</label>
+                        <div class="input-group"><input class="form-control" asp-for="Input.HolidayPercent" asp-format="{0:0.###}" type="number" step="0.1" min="35" /><span class="input-group-text">%</span></div>
+                    </div>
+                </div>
+                <div class="table-wrap mt-3">
+                    <table class="table table-sm table-app mb-0">
+                        <thead><tr><th>時間区分</th><th>支給率</th><th>例：単価1,300円の1時間</th></tr></thead>
+                        <tbody>
+                            @{
+                                var o = 1 + Model.Input.OvertimePercent / 100; var n = Model.Input.NightPercent / 100; var h = 1 + Model.Input.HolidayPercent / 100; var o60 = 1 + Model.Input.Over60Percent / 100;
+                            }
+                            <tr><td>基本</td><td>100%</td><td>1,300円</td></tr>
+                            <tr><td>普通残</td><td>@((o * 100).ToString("0.#"))%</td><td>@Fmt.Yen((long)Math.Floor(1300 * o))円</td></tr>
+                            <tr><td>普通残（月60時間超の部分）</td><td>@((o60 * 100).ToString("0.#"))%</td><td>@Fmt.Yen((long)Math.Floor(1300 * o60))円</td></tr>
+                            <tr><td>深夜（所定内）</td><td>@(((1 + n) * 100).ToString("0.#"))%</td><td>@Fmt.Yen((long)Math.Floor(1300 * (1 + n)))円</td></tr>
+                            <tr><td>深夜残（時間外の深夜）</td><td>@(((o + n) * 100).ToString("0.#"))%</td><td>@Fmt.Yen((long)Math.Floor(1300 * (o + n)))円</td></tr>
+                            <tr><td>休出</td><td>@((h * 100).ToString("0.#"))%</td><td>@Fmt.Yen((long)Math.Floor(1300 * h))円</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-title"><h2>社会保険・税</h2></div>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="Input.DefaultInsurancePrefecture">健康保険の都道府県（スタッフ情報にない場合）</label>
+                        <select class="form-select" asp-for="Input.DefaultInsurancePrefecture">
+                            @foreach (var p in MasterData.PrefectureNames)
+                            {
+                                <option value="@p">@p</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="Input.IncomeTaxPercent">所得税（甲欄・簡易税率）</label>
+                        <div class="input-group"><input class="form-control" asp-for="Input.IncomeTaxPercent" asp-format="{0:0.###}" type="number" step="0.001" min="0" /><span class="input-group-text">%</span></div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" asp-for="Input.IncomeTaxOtsuPercent">所得税（乙欄・簡易税率）</label>
+                        <div class="input-group"><input class="form-control" asp-for="Input.IncomeTaxOtsuPercent" asp-format="{0:0.###}" type="number" step="0.001" min="0" /><span class="input-group-text">%</span></div>
+                    </div>
+                </div>
+                <div class="note-box mt-3">
+                    @Icons.Svg("help", 18)
+                    <div>健康保険・介護保険・子ども子育て支援金・厚生年金・雇用保険の料率は、<a asp-page="/Masters/Index" asp-route-tab="insurance">マスタ</a>の年度別・都道府県別の値を使います（支給日の年度の料率を自動で選びます）。健康保険の都道府県は、スタッフ全データの「保険料率」から判断します。</div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-title"><h2>要確認にする条件（月単位）</h2></div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" asp-for="Input.CheckMinimumWage" />
+                    <label class="form-check-label" asp-for="Input.CheckMinimumWage">受注の単価が、就業先の都道府県の最低賃金（その月の勤務日に適用される額）を下回る</label>
+                </div>
+                <div class="form-check d-flex flex-wrap align-items-center gap-2">
+                    <input class="form-check-input" asp-for="Input.CheckSocialInsurance" />
+                    <label class="form-check-label" asp-for="Input.CheckSocialInsurance">社会保険の加入状況と、月の労働時間が合わない（基準</label>
+                    <input class="form-control form-control-sm" asp-for="Input.SocialInsuranceHours" type="number" min="0" max="300" style="width: 80px" />
+                    <span>時間）</span>
+                </div>
+                <div class="form-text ms-4">加入者なのに基準時間未満、未加入なのに基準時間以上の月を要確認にします（月の途中の入社・退職は対象外）。</div>
+                <div class="note-box mt-3">
+                    @Icons.Svg("help", 18)
+                    <div>このほか、日ごとの要確認（打刻漏れ・休憩不足・1日12時間超・退職日後の勤務・掛け持ちの重複・掛け持ちの合計8時間超）は常にチェックします。</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="panel">
+                <div class="panel-title"><h2>基本設定</h2></div>
+                <div class="mb-3">
                     <label class="form-label" asp-for="Input.CompanyName">事業所名（帳票に表示）</label>
                     <input class="form-control" asp-for="Input.CompanyName" required />
                 </div>
-                <div class="col-md-4">
+                <div>
                     <label class="form-label" asp-for="Input.PayDayOfMonth">支払日（末締・翌月○日払い。土日は前の平日）</label>
                     <input class="form-control" asp-for="Input.PayDayOfMonth" min="1" max="31" />
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label" asp-for="Input.OvertimeRate">普通残の支給率</label>
-                    <input class="form-control" asp-for="Input.OvertimeRate" step="0.01" min="0" />
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label" asp-for="Input.HolidayRate">休出の支給率</label>
-                    <input class="form-control" asp-for="Input.HolidayRate" step="0.01" min="0" />
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label" asp-for="Input.NightRate">深夜の割増率（深夜＝1＋割増率、深夜残＝普通残＋割増率）</label>
-                    <input class="form-control" asp-for="Input.NightRate" step="0.01" min="0" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" asp-for="Input.HealthInsuranceRate">健康保険料率（本人・標準報酬月額に乗じる）</label>
-                    <input class="form-control" asp-for="Input.HealthInsuranceRate" step="0.0001" min="0" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" asp-for="Input.CareInsuranceRate">介護保険料率（介護保険「対象」の人）</label>
-                    <input class="form-control" asp-for="Input.CareInsuranceRate" step="0.0001" min="0" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" asp-for="Input.PensionRate">厚生年金保険料率</label>
-                    <input class="form-control" asp-for="Input.PensionRate" step="0.0001" min="0" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" asp-for="Input.EmploymentInsuranceRate">雇用保険料率</label>
-                    <input class="form-control" asp-for="Input.EmploymentInsuranceRate" step="0.0001" min="0" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" asp-for="Input.IncomeTaxRate">所得税（簡易税率・扶養1人につき1割減）</label>
-                    <input class="form-control" asp-for="Input.IncomeTaxRate" step="0.00001" min="0" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" asp-for="Input.IncomeTaxRateOtsu">所得税（乙欄・簡易税率）</label>
-                    <input class="form-control" asp-for="Input.IncomeTaxRateOtsu" step="0.0001" min="0" />
-                </div>
             </div>
-            <div class="note-box warn mt-3">
-                @Icons.Svg("alert", 18)
-                <div>給与計算書CSVが未取込の月の「試算」に使う設定です（給与計算書を取り込んだ月は、スタッフナビゲーターの計算結果をそのまま使います）。</div>
+            <div class="panel sticky-save">
+                <button class="btn btn-primary w-100" type="submit">@Icons.Svg("check", 16) 設定を保存して再計算</button>
             </div>
-            <button class="btn btn-primary px-4 mt-3" type="submit">@Icons.Svg("check", 16) 保存</button>
-        </form>
+        </div>
+    </div>
+</form>
+
+<div class="row g-3">
+    <div class="col-xl-8">
+        <div class="panel">
+            <div class="panel-title"><h2>受注一覧（@Model.Orders.Count 件）</h2></div>
+            <p class="small text-muted">タイムシートの受注番号から、就業先・勤務帯・所定時間・単価を判断します。最低賃金は所在地の都道府県で判定します（本日 @today.ToString("yyyy/MM/dd") 時点）。</p>
+            <div class="table-wrap">
+                <table class="table table-app table-sm">
+                    <thead><tr><th>受注番号</th><th>受注名称</th><th>就業先・所在地</th><th>区分（所定の勤務帯）</th><th class="num">所定時間</th><th class="num">単価</th><th class="num">最低賃金</th><th class="num">交通費（日額）</th></tr></thead>
+                    <tbody>
+                        @foreach (var o in Model.Orders)
+                        {
+                            var min = Model.Masters.MinimumWageFor(o.Prefecture, today);
+                            var below = min != null && o.HourlyWage < min.Amount;
+                            <tr class="@(below ? "row-warning" : "")">
+                                <td>@o.OrderNo</td>
+                                <td>@o.Name<div class="small text-muted">@o.Client</div></td>
+                                <td>@o.Workplace<div class="small text-muted">@o.Address</div></td>
+                                <td>@o.ShiftName @o.ShiftLabel</td>
+                                <td class="num">@Fmt.Hours(o.StandardMinutes)</td>
+                                <td class="num">@Fmt.Yen(o.HourlyWage)</td>
+                                <td class="num text-nowrap">
+                                    @if (min != null)
+                                    {
+                                        <span title="@min.Prefecture @min.EffectiveDate.ToString("yyyy/MM/dd")発効">@Fmt.Yen(min.Amount)</span>
+                                        @if (below)
+                                        {
+                                            <div><span class="pill pill-red">下回る</span></div>
+                                        }
+                                    }
+                                </td>
+                                <td class="num">@Fmt.Yen(o.CommutePerDay)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="note-box mt-2">
+                @Icons.Svg("help", 18)
+                <div>本開発では、スタッフナビゲーターの受注情報（CSV等）から取り込む方法を想定しています（受注の出力形式は要確認）。</div>
+            </div>
+        </div>
     </div>
     <div class="col-xl-4">
         <div class="panel">
             <div class="panel-title"><h2>デモデータ</h2></div>
-            <p class="small text-muted">取込データ・補正履歴・操作ログ・設定をすべて削除し、デモ開始時の状態（2025年12月～2026年10月就業分のタイムシート、2026年1月～10月支給分の給与計算書を取込済み）に戻します。</p>
-            <form method="post" asp-page-handler="Reset" data-confirm="デモデータを初期状態に戻します。取込データ・補正履歴・操作ログはすべて削除されます。よろしいですか？">
+            <p class="small text-muted">取込データ・補正履歴・賃金の修正・前払い・操作ログ・設定・マスタをすべて削除し、デモ開始時の状態（2025年12月～2026年10月就業分のタイムシート、2026年1月～10月支給分の給与計算書を取込済み）に戻します。</p>
+            <form method="post" asp-page-handler="Reset" data-confirm="デモデータを初期状態に戻します。取込データ・補正履歴・賃金の修正・前払い・操作ログはすべて削除されます。よろしいですか？">
                 <button class="btn btn-outline-danger" type="submit">@Icons.Svg("undo", 16) デモデータを初期化</button>
             </form>
         </div>
-    </div>
-</div>
-
-<div class="panel mt-3">
-    <div class="panel-title"><h2>受注一覧（@Model.Orders.Count 件）</h2></div>
-    <p class="small text-muted">タイムシートの受注番号から、就業先・勤務帯・所定時間を判断します。所定時間を超えた分を普通残・深夜残として計算します（先方の勤務表（実績）では、22:00-32:00 の受注は所定7時間、20:00-32:00 の受注は所定8時間で計算されていました）。</p>
-    <div class="table-wrap">
-        <table class="table table-app table-sm">
-            <thead><tr><th>受注番号</th><th>受注名称</th><th>請負先</th><th>就業先</th><th>業務内容２</th><th>区分（所定の勤務帯）</th><th class="num">所定時間</th><th class="num">単価</th><th class="num">交通費（日額）</th></tr></thead>
-            <tbody>
-                @foreach (var o in Model.Orders)
-                {
-                    <tr>
-                        <td>@o.OrderNo</td>
-                        <td>@o.Name</td>
-                        <td class="small">@o.Client</td>
-                        <td>@o.Workplace<div class="small text-muted">@o.Address</div></td>
-                        <td>@o.ShiftName</td>
-                        <td>@o.ShiftLabel</td>
-                        <td class="num">@Fmt.Hours(o.StandardMinutes)</td>
-                        <td class="num">@Fmt.Yen(o.HourlyWage)</td>
-                        <td class="num">@Fmt.Yen(o.CommutePerDay)</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-    <div class="note-box mt-2">
-        @Icons.Svg("help", 18)
-        <div>本開発では、スタッフナビゲーターの受注情報（CSV等）から取り込む方法を想定しています（受注の出力形式は要確認）。</div>
     </div>
 </div>

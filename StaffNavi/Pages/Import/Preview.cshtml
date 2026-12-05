@@ -22,7 +22,7 @@
                 <div class="stat-chip"><span class="label">種類</span><span class="value">@(p.Kind?.Label() ?? "判別不可")</span></div>
                 @if (p.TargetMonth != null)
                 {
-                    <div class="stat-chip"><span class="label">対象月</span><span class="value">@Fmt.Month(p.TargetMonth)@(p.Kind == ImportKind.Payroll ? "支給" : "")</span></div>
+                    <div class="stat-chip"><span class="label">対象月</span><span class="value">@Fmt.Month(p.TargetMonth)@(p.Kind?.MonthSuffix())</span></div>
                 }
                 @if (p.OrderNos.Count > 0)
                 {
@@ -59,3 +59,112 @@
 </div>
 
 <partial name="_BatchContent" model="p.Data" />
+
+@if (Model.WagePreview.Count > 0)
+{
+    var orderNos = p.OrderNos.ToHashSet();
+    <div class="panel mt-3">
+        <div class="panel-title">
+            <h2>賃金の計算結果（取り込んだ場合）</h2>
+            <span class="small text-muted">@Model.WagePreview.Count 名・計算設定とマスタ（最低賃金・割増率）で計算。取込を確定すると勤務表・賃金台帳に反映されます</span>
+        </div>
+        <div class="table-wrap" style="max-height: 520px">
+            <table class="table table-app table-sm">
+                <thead>
+                    <tr>
+                        <th>スタッフ</th><th>受注（このファイル）</th><th class="num">単価</th><th class="num">最低賃金</th><th class="num">出勤</th><th class="num">労働時間</th>
+                        <th class="num">基本</th><th class="num">残業</th><th class="num">深夜</th><th class="num">交通費</th><th class="num">総支給額（月）</th><th>要確認</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.WagePreview)
+                    {
+                        var w = s.Wages;
+                        var lines = w.Lines.Where(l => orderNos.Contains(l.Sheet.Order.OrderNo)).ToList();
+                        var warnings = s.Summary.WarningCount;
+                        <tr class="@(warnings > 0 ? "row-warning" : "")">
+                            <td class="text-nowrap">@s.Staff.Name<div class="small text-muted">@s.Staff.EmployeeNo@(s.Sheets.Count > lines.Count ? "・掛け持ち" : "")</div></td>
+                            <td class="small">@string.Join("、", lines.Select(l => l.Sheet.Order.Name))</td>
+                            <td class="num">@string.Join("／", lines.Select(l => Fmt.Yen(l.HourlyWage)).Distinct())</td>
+                            <td class="num text-nowrap">
+                                @foreach (var l in lines.Where(l => l.MinimumWage != null))
+                                {
+                                    <div>@Fmt.Yen(l.MinimumWage!.Amount) @if (l.BelowMinimum) { <span class="pill pill-red">下回る</span> }</div>
+                                }
+                            </td>
+                            <td class="num">@lines.Sum(l => l.Sheet.Summary.AttendanceDays)日</td>
+                            <td class="num">@Fmt.Hours(lines.Sum(l => l.Sheet.Summary.WorkMinutes))</td>
+                            <td class="num">@Fmt.Yen(lines.Sum(l => l.BasicPay))</td>
+                            <td class="num">@Fmt.Yen(lines.Sum(l => l.OvertimePay + l.NightOvertimePay))</td>
+                            <td class="num">@Fmt.Yen(lines.Sum(l => l.NightPay))</td>
+                            <td class="num">@Fmt.Yen(lines.Sum(l => l.CommutePay))</td>
+                            <td class="num fw-bold">@Fmt.Yen(w.FinalTotal)</td>
+                            <td>@if (warnings > 0) { <span class="pill pill-red">@warnings 件</span> }</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="fw-bold">
+                        <td colspan="10">合計</td>
+                        <td class="num">@Fmt.Yen(Model.WagePreview.Sum(s => s.Wages.FinalTotal))</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <div class="small text-muted mt-2">総支給額（月）は、掛け持ちのスタッフについては取込済みの他の受注を含めた1か月の合計です。要確認には、最低賃金・社会保険の加入状況など月単位の確認も含みます。</div>
+    </div>
+}
+
+@if (Model.ConditionPreview.Count > 0)
+{
+    <div class="panel mt-3">
+        <div class="panel-title">
+            <h2>賃金の計算結果（取り込んだ場合）</h2>
+            <span class="small text-muted">@Model.ConditionPreview.Count 名・入力結果一覧の単価・端数処理で再計算。取込を確定すると勤務表・賃金台帳に反映されます</span>
+        </div>
+        <div class="table-wrap" style="max-height: 520px">
+            <table class="table table-app table-sm">
+                <thead>
+                    <tr><th>スタッフ</th><th>受注</th><th>計算条件</th><th class="num">基本単価</th><th class="num">普通残単価</th><th class="num">深夜単価</th><th class="num">総支給額（取込前）</th><th class="num">総支給額（取込後）</th><th class="num">差額</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var (before, after) in Model.ConditionPreview)
+                    {
+                        var diff = after.Wages.FinalTotal - (before?.Wages.FinalTotal ?? 0);
+                        <tr class="@(diff != 0 ? "row-corrected" : "")">
+                            <td class="text-nowrap">@after.Staff.Name<div class="small text-muted">@after.Staff.EmployeeNo</div></td>
+                            <td class="small">@string.Join("、", after.Wages.Lines.Select(l => l.Sheet.Order.Name))</td>
+                            <td class="small">@string.Join("／", after.Wages.Lines.Select(l => l.Condition != null ? $"{l.BasicRounding.Label}・残業{l.OvertimeRounding.Label}" : "計算設定").Distinct())</td>
+                            <td class="num">@string.Join("／", after.Wages.Lines.Select(l => Fmt.Yen(l.BasicPrice)).Distinct())</td>
+                            <td class="num">@string.Join("／", after.Wages.Lines.Select(l => Fmt.Yen(l.OvertimePrice)).Distinct())</td>
+                            <td class="num">@string.Join("／", after.Wages.Lines.Select(l => Fmt.Yen(l.NightPrice)).Distinct())</td>
+                            <td class="num text-muted">@(before != null ? Fmt.Yen(before.Wages.FinalTotal) : "-")</td>
+                            <td class="num fw-bold">@Fmt.Yen(after.Wages.FinalTotal)</td>
+                            <td class="num @(diff != 0 ? "fw-bold" : "text-muted")">@(diff == 0 ? "0" : diff.ToString("+#,0;-#,0"))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="small text-muted mt-2">取込前は、本システムの計算設定（設定画面の割増率・計算単位）または以前に取り込んだ入力結果一覧で計算した額です。</div>
+    </div>
+}
+
+@if (Model.InsuranceCheck != null)
+{
+    <div class="panel mt-3">
+        <div class="panel-title">
+            <h2>社会保険料の照合（取り込んだ場合）</h2>
+            <span class="small text-muted">@Fmt.Month(p.TargetMonth!)支給分。スタッフナビゲーターの控除額と、本システムのマスタで計算した額を比べます</span>
+        </div>
+        @if (Model.InsuranceCheck.Count == 0)
+        {
+            <p class="text-muted mb-0">照合できるスタッフがいません（この支給月の勤務表がありません）。</p>
+        }
+        else
+        {
+            <partial name="_InsuranceCheck" model="Model.InsuranceCheck" />
+        }
+    </div>
+}

@@ -43,19 +43,41 @@ namespace StaffNavi.Pages.Output
             return File(StaffNavigatorFormat.ToShiftJis(CsvText.Write(rows)), "text/csv", $"勤怠データ_{view.Month.Replace("-", "")}_{siteLabel}.csv");
         }
 
-        /// <summary>全スタッフの賃金台帳を、賃金台帳CSV（先方の賃金台帳Excel「csv」シートと同じ61項目）で出力する</summary>
-        public IActionResult OnGetSnLedger(int? year, string? site)
+        /// <summary>
+        /// 全スタッフの賃金台帳を出力する。CSV：先方の賃金台帳Excel「csv」シートと同じ項目、
+        /// Excel：一覧（csv形式）のシート＋スタッフごとの「印刷用」形式のシート
+        /// </summary>
+        public IActionResult OnGetSnLedger(int? year, string? site, string? format, string? source)
         {
             var target = year ?? labor.GetYears().FirstOrDefault();
             var workplaces = labor.GetStaffWorkplaces();
-            var book = labor.GetLedgerBook(target)
+            var ledgerSource = source == "payroll" ? LedgerSource.Payroll : LedgerSource.Calculated;
+            var book = labor.GetLedgerBook(target, source: ledgerSource)
                 .Where(x => string.IsNullOrEmpty(site) || workplaces.GetValueOrDefault(x.Key)?.Contains(site) == true)
                 .OrderBy(x => x.Key.PadLeft(8, '0'))
                 .ToList();
             var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders };
             rows.AddRange(book.SelectMany(x => x.Value.Where(c => c != null)).Select(c => StaffNavigatorFormat.LedgerCsvRow(c!)));
             var siteLabel = string.IsNullOrEmpty(site) ? "全就業先" : site;
-            repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をCSVで出力しました（{target}年、{siteLabel}、{book.Count}名）");
+            var sourceLabel = ledgerSource == LedgerSource.Payroll ? "給与計算書" : "本システムの計算";
+            if (ExcelExport.ParseFormat(format) == ExportFormat.Excel)
+            {
+                var staff = repo.GetStaff().ToDictionary(s => s.EmployeeNo);
+                var settings = repo.GetSettings();
+                using var workbook = new ClosedXML.Excel.XLWorkbook();
+                ExcelExport.AddTable(workbook, "一覧", rows, $"賃金台帳 {target}年（{siteLabel}・{sourceLabel}）");
+                // スタッフごとのシート（印刷用と同じ並び）。人数が多い場合は一覧のみ
+                if (book.Count <= 200)
+                {
+                    foreach (var (emp, columns) in book.Where(x => staff.ContainsKey(x.Key)))
+                    {
+                        ExcelExport.AddLedgerSheet(workbook, target, staff[emp], columns, settings.CompanyName);
+                    }
+                }
+                repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をExcelで出力しました（{target}年、{siteLabel}、{book.Count}名、{sourceLabel}）");
+                return File(ExcelExport.ToBytes(workbook), ExcelExport.ContentType, $"賃金台帳_{target}_{siteLabel}.xlsx");
+            }
+            repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をCSVで出力しました（{target}年、{siteLabel}、{book.Count}名、{sourceLabel}）");
             return File(StaffNavigatorFormat.ToShiftJis(CsvText.Write(rows)), "text/csv", $"賃金台帳_{target}_{siteLabel}.csv");
         }
     }

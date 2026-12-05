@@ -16,7 +16,10 @@
     @if (view != null)
     {
         <div class="d-flex gap-2 flex-wrap">
-            <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-month="@view.Month" asp-route-site="@Model.Site">@Icons.Svg("download", 16) Excel出力（CSV）</a>
+            <div class="btn-group">
+                <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-month="@view.Month" asp-route-site="@Model.Site" asp-route-format="csv">@Icons.Svg("download", 16) CSV</a>
+                <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-month="@view.Month" asp-route-site="@Model.Site" asp-route-format="excel">@Icons.Svg("download", 16) Excel</a>
+            </div>
             @if (current != null)
             {
                 <a class="btn btn-primary" asp-page="/Output/Print" asp-route-type="timesheet" asp-route-month="@view.Month" asp-route-emp="@current.Staff.EmployeeNo" target="_blank">@Icons.Svg("printer", 16) 提出用PDF</a>
@@ -139,8 +142,26 @@
                     <div class="stat-chip"><span class="label">時間外（月）</span><span class="value @(sum.TotalOvertimeMinutes > 45 * 60 ? "text-danger" : "")">@Fmt.Hours(sum.TotalOvertimeMinutes)</span></div>
                     <div class="stat-chip"><span class="label">要確認</span><span class="value @(sum.WarningCount > 0 ? "text-danger" : "")">@sum.WarningCount 件</span></div>
                     <div class="stat-chip"><span class="label">補正</span><span class="value">@sum.CorrectionCount 件</span></div>
+                    <div class="stat-chip"><span class="label">総支給額（計算）</span><span class="value">@Fmt.Yen(current.Wages.FinalTotal)円</span></div>
                 </div>
+                @if (current.MonthWarnings.Count > 0)
+                {
+                    <div class="note-box warn mt-3 mb-0">
+                        @Icons.Svg("alert", 18)
+                        <div>
+                            <strong>月単位の要確認</strong>
+                            <ul class="mb-0 ps-3">
+                                @foreach (var w in current.MonthWarnings)
+                                {
+                                    <li>@w</li>
+                                }
+                            </ul>
+                        </div>
+                    </div>
+                }
             </div>
+
+            <partial name="_WagePanel" model="Model" />
 
             foreach (var sheet in current.Sheets)
             {
@@ -381,6 +402,22 @@
                 toggleTimes();
             });
             form.kind.addEventListener('change', toggleTimes);
+        })();
+        (function () {
+            // 賃金の修正
+            var modal = document.getElementById('wageModal');
+            if (!modal) return;
+            var form = modal.querySelector('form');
+            modal.addEventListener('show.bs.modal', function (e) {
+                var b = e.relatedTarget.dataset;
+                form.item.value = b.item;
+                form.amount.value = b.current;
+                form.reason.value = '';
+                form.evidence.value = '';
+                modal.querySelector('[data-field=label]').textContent = b.label;
+                modal.querySelector('[data-field=calc]').textContent = b.calc;
+            });
+            modal.addEventListener('shown.bs.modal', function () { form.amount.select(); });
         })();
     </script>
 }

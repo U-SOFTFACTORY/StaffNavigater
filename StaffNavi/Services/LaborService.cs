@@ -39,6 +39,12 @@ namespace StaffNavi.Services
         public List<OrderSheet> Sheets { get; set; } = [];
         public MonthSummary Summary { get; set; } = new();
 
+        /// <summary>賃金の計算結果（修正を含む）</summary>
+        public WageResult Wages { get; set; } = new();
+
+        /// <summary>月単位の要確認（最低賃金・社会保険の加入状況など）</summary>
+        public List<string> MonthWarnings { get; set; } = [];
+
         public IEnumerable<DayEntry> AllDays => Sheets.SelectMany(s => s.Days);
 
         public IEnumerable<string> Workplaces => Sheets.Select(s => s.Order.Workplace).Distinct();
@@ -54,6 +60,14 @@ namespace StaffNavi.Services
         public string Month { get; set; } = "";
         public List<ImportBatch> Batches { get; set; } = [];
         public LaborSettings Settings { get; set; } = new();
+        public MasterSet Masters { get; set; } = new([], []);
+        /// <summary>入力結果一覧CSVの計算条件（スタッフ番号・受注番号 → 条件）。取り込んでいない月は空</summary>
+        public Dictionary<(string EmployeeNo, string OrderNo), PayCondition> Conditions { get; set; } = [];
+        /// <summary>計算条件を取り込んだ入力結果一覧</summary>
+        public List<ImportBatch> ConditionBatches { get; set; } = [];
+        /// <summary>支給月の月別社会保険料一覧（スタッフ番号 → 保険料）。取り込んでいない場合は null</summary>
+        public Dictionary<string, InsuranceRecord>? Insurance { get; set; }
+        public ImportBatch? InsuranceBatch { get; set; }
         public List<StaffMonth> Staff { get; set; } = [];
 
         public int CorrectionCount => Staff.Sum(s => s.Summary.CorrectionCount);
@@ -70,6 +84,15 @@ namespace StaffNavi.Services
         public string SourceLabel => string.Join("、", Batches.Select(b => b.FileName));
 
         public IEnumerable<OrderSheet> Sheets => Staff.SelectMany(s => s.Sheets);
+    }
+
+    /// <summary>賃金台帳の作成元</summary>
+    public enum LedgerSource
+    {
+        /// <summary>本システムの計算（勤務表の補正・賃金の修正を反映）</summary>
+        Calculated,
+        /// <summary>スタッフナビゲーターの給与計算書CSV</summary>
+        Payroll,
     }
 
     /// <summary>
@@ -114,12 +137,96 @@ namespace StaffNavi.Services
             {
                 ids.Add(g.OrderByDescending(b => b.ImportedAt).First().Id);
             }
+            foreach (var g in repo.GetBatches().Where(b => b.Kind == ImportKind.Insurance).GroupBy(b => b.TargetMonth))
+            {
+                ids.Add(g.OrderByDescending(b => b.ImportedAt).First().Id);
+            }
+            foreach (var month in repo.GetBatches().Where(b => b.Kind == ImportKind.Conditions).Select(b => b.TargetMonth).Distinct())
+            {
+                ids.UnionWith(GetConditions(month!).Values.Select(v => v.BatchId));
+            }
             var staff = repo.GetBatches().Where(b => b.Kind == ImportKind.Staff).OrderByDescending(b => b.ImportedAt).FirstOrDefault();
             if (staff != null)
             {
                 ids.Add(staff.Id);
             }
             return ids;
+        }
+
+        /// <summary>
+        /// 就業月（締日の月）の計算条件（入力結果一覧CSV）。同じスタッフ・受注は後から取り込んだものを使う。
+        /// pending を指定すると、取込確認中の入力結果一覧を取り込んだ場合の条件を返す。
+        /// </summary>
+        public Dictionary<(string EmployeeNo, string OrderNo), (PayCondition Condition, string BatchId)> GetConditions(string month, PendingImport? pending = null)
+        {
+            var result = new Dictionary<(string, string), (PayCondition, string)>();
+            foreach (var batch in repo.GetBatches().Where(b => b.Kind == ImportKind.Conditions && b.TargetMonth == month).OrderBy(b => b.ImportedAt))
+            {
+                foreach (var c in repo.GetBatchData(batch.Id).Conditions)
+                {
+                    result[c.Key] = (c, batch.Id);
+                }
+            }
+            if (pending?.Kind == ImportKind.Conditions && pending.TargetMonth == month)
+            {
+                foreach (var c in pending.Data.Conditions)
+                {
+                    result[c.Key] = (c, "pending");
+                }
+            }
+            return result;
+        }
+
+        /// <summary>支給月の月別社会保険料一覧（最新の取込）</summary>
+        public (ImportBatch? Batch, Dictionary<string, InsuranceRecord>? Records) GetInsurance(string payMonth, PendingImport? pending = null)
+        {
+            if (pending?.Kind == ImportKind.Insurance && pending.TargetMonth == payMonth)
+            {
+                var pendingBatch = new ImportBatch { Id = "pending", Kind = ImportKind.Insurance, FileName = pending.FileName, ImportedAt = pending.UploadedAt, TargetMonth = payMonth };
+                return (pendingBatch, pending.Data.Insurance.ToDictionary(r => r.EmployeeNo));
+            }
+            var batch = repo.GetBatches().Where(b => b.Kind == ImportKind.Insurance && b.TargetMonth == payMonth).OrderByDescending(b => b.ImportedAt).FirstOrDefault();
+            return batch == null ? (null, null) : (batch, repo.GetBatchData(batch.Id).Insurance.ToDictionary(r => r.EmployeeNo));
+        }
+
+        /// <summary>支給月に対応する就業月（タイムシートを取り込んだ月のうち、支払日がその月のもの）</summary>
+        public string? WorkMonthForPay(string payMonth)
+        {
+            var settings = repo.GetSettings();
+            return GetMonths().FirstOrDefault(m => PayDateFor(DateOnly.ParseExact(m + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), settings).ToString("yyyy-MM") == payMonth);
+        }
+
+        /// <summary>
+        /// 社会保険料の照合（支給月の月別社会保険料一覧と、本システムのマスタで計算した額）。
+        /// 一覧にあってタイムシートのないスタッフは Master が null。
+        /// </summary>
+        public List<InsuranceCheckRow> GetInsuranceCheck(string payMonth, PendingImport? pending = null)
+        {
+            var rows = new List<InsuranceCheckRow>();
+            var (_, records) = GetInsurance(payMonth, pending);
+            var workMonth = WorkMonthForPay(payMonth);
+            var listed = new HashSet<string>();
+            if (workMonth != null)
+            {
+                var view = Build(workMonth, pending);
+                foreach (var s in view.Staff)
+                {
+                    var master = LaborCalculator.Estimate(s, view, useImportedInsurance: false);
+                    var record = records?.GetValueOrDefault(s.Staff.EmployeeNo);
+                    if (record == null && master.SocialInsuranceTotal == 0)
+                    {
+                        continue;
+                    }
+                    listed.Add(s.Staff.EmployeeNo);
+                    rows.Add(new InsuranceCheckRow(s.Staff, record, master, record != null ? InsuranceComparison.Compare(master, record) : []));
+                }
+            }
+            var staff = repo.GetStaff().ToDictionary(s => s.EmployeeNo);
+            foreach (var record in records?.Values.Where(r => !listed.Contains(r.EmployeeNo)) ?? [])
+            {
+                rows.Add(new InsuranceCheckRow(staff.GetValueOrDefault(record.EmployeeNo) ?? new StaffMember { EmployeeNo = record.EmployeeNo, Name = record.Name }, record, null, []));
+            }
+            return rows.OrderBy(r => r.Status).ThenBy(r => r.Staff.EmployeeNo.PadLeft(8, '0')).ToList();
         }
 
         public List<string> GetMonths() =>
@@ -133,28 +240,52 @@ namespace StaffNavi.Services
             return target == null ? null : Build(target);
         }
 
-        public MonthView Build(string month)
+        /// <summary>
+        /// 就業月の勤務表を組み立てる。pending を指定すると、取込確認中のタイムシートを取り込んだ場合の結果（賃金の計算を含む）を返す。
+        /// </summary>
+        public MonthView Build(string month, PendingImport? pending = null)
         {
             var settings = repo.GetSettings();
             var orders = repo.GetOrders().ToDictionary(o => o.OrderNo);
             var staffMaster = repo.GetStaff().ToDictionary(s => s.EmployeeNo);
             var effective = GetEffectiveOrders(month);
+            ImportBatch? pendingBatch = null;
+            if (pending?.Kind == ImportKind.Attendance && pending.TargetMonth == month)
+            {
+                pendingBatch = new ImportBatch { Id = "pending", Kind = ImportKind.Attendance, FileName = pending.FileName, ImportedAt = pending.UploadedAt, TargetMonth = month, OrderNos = pending.OrderNos };
+                foreach (var orderNo in pending.OrderNos)
+                {
+                    effective[orderNo] = pendingBatch;
+                }
+            }
             var batchIds = effective.Values.Select(b => b.Id).ToHashSet();
             var corrections = repo.GetCorrections()
                 .Where(c => batchIds.Contains(c.BatchId))
                 .OrderBy(c => c.CorrectedAt)
                 .ToLookup(c => (c.EmployeeNo, c.OrderNo, c.Date));
+            var adjustments = repo.GetWageAdjustments().Where(a => a.Month == month).ToLookup(a => a.EmployeeNo);
 
             var view = new MonthView
             {
                 Month = month,
                 Settings = settings,
+                Masters = MasterSet.Load(repo),
                 Batches = effective.Values.Distinct().OrderBy(b => b.ImportedAt).ToList(),
             };
+            var conditions = GetConditions(month, pending);
+            view.Conditions = conditions.ToDictionary(c => c.Key, c => c.Value.Condition);
+            var conditionBatchIds = conditions.Values.Select(c => c.BatchId).ToHashSet();
+            view.ConditionBatches = repo.GetBatches().Where(b => conditionBatchIds.Contains(b.Id)).OrderBy(b => b.ImportedAt).ToList();
+            if (conditionBatchIds.Contains("pending"))
+            {
+                view.ConditionBatches.Add(new ImportBatch { Id = "pending", Kind = ImportKind.Conditions, FileName = pending!.FileName, ImportedAt = pending.UploadedAt, TargetMonth = month });
+            }
+            (view.InsuranceBatch, view.Insurance) = GetInsurance(view.PayDate.ToString("yyyy-MM"), pending);
             var records = new List<(AttendanceRecord Record, ImportBatch Batch)>();
             foreach (var batch in view.Batches)
             {
-                records.AddRange(repo.GetBatchData(batch.Id).Records
+                var data = batch == pendingBatch ? pending!.Data.Records : repo.GetBatchData(batch.Id).Records;
+                records.AddRange(data
                     .Where(r => effective.GetValueOrDefault(r.OrderNo)?.Id == batch.Id)
                     .Select(r => (r, batch)));
             }
@@ -196,9 +327,76 @@ namespace StaffNavi.Services
                     sheet.Summary = Summarize(sheet.Days);
                 }
                 staffMonth.Summary = Summarize(staffMonth.AllDays.ToList());
+                staffMonth.Wages = WageCalculator.Calculate(staffMonth, settings, view.Masters, adjustments[staff.EmployeeNo], view.Conditions);
+                CheckMonth(staffMonth, view);
+                staffMonth.Summary.WarningCount += staffMonth.MonthWarnings.Count;
                 view.Staff.Add(staffMonth);
             }
             return view;
+        }
+
+        /// <summary>
+        /// 月単位の要確認。
+        /// ・受注の単価が、就業先の都道府県の最低賃金（その月の勤務日に適用されるもの）を下回る
+        /// ・社会保険の加入状況と月の労働時間が合わない（加入者なのに基準時間未満、未加入なのに基準時間以上）
+        /// </summary>
+        private static void CheckMonth(StaffMonth staffMonth, MonthView view)
+        {
+            var settings = view.Settings;
+            if (settings.CheckMinimumWage)
+            {
+                foreach (var line in staffMonth.Wages.Lines.Where(l => l.BelowMinimum))
+                {
+                    var min = line.MinimumWage!;
+                    staffMonth.MonthWarnings.Add($"{line.Sheet.Order.Name}：単価 {Fmt.Yen(line.HourlyWage)}円が{min.Prefecture}の最低賃金 {Fmt.Yen(min.Amount)}円（{min.EffectiveDate:yyyy/MM/dd}発効）を下回っています");
+                }
+            }
+            var staff = staffMonth.Staff;
+            // 月の途中で入社・退職した人は、1か月分の勤務ではないため対象外
+            var fullMonth = (staff.HireDate == null || staff.HireDate <= view.FirstDay) && (staff.RetireDate == null || staff.RetireDate >= view.LastDay);
+            if (settings.CheckSocialInsurance && settings.SocialInsuranceHours > 0 && fullMonth)
+            {
+                var minutes = staffMonth.Summary.WorkMinutes;
+                var limit = settings.SocialInsuranceHours * 60;
+                if (staff.HealthInsured && minutes < limit)
+                {
+                    staffMonth.MonthWarnings.Add($"社会保険の加入者ですが、月の労働時間が{settings.SocialInsuranceHours}時間未満です（{Fmt.Hours(minutes)}）。加入要件を確認してください");
+                }
+                else if (!staff.HealthInsured && minutes >= limit)
+                {
+                    staffMonth.MonthWarnings.Add($"社会保険の未加入者ですが、月の労働時間が{settings.SocialInsuranceHours}時間以上です（{Fmt.Hours(minutes)}）。加入漏れの可能性があります");
+                }
+            }
+            CheckInsurance(staffMonth, view);
+        }
+
+        /// <summary>
+        /// 社会保険料の照合。支給月の月別社会保険料一覧（スタッフナビゲーターで実際に控除した額）を取り込んでいる場合、
+        /// 本システムのマスタ（料率・等級）で計算した額と比べ、違う場合を要確認にする。
+        /// </summary>
+        private static void CheckInsurance(StaffMonth staffMonth, MonthView view)
+        {
+            if (view.Insurance == null)
+            {
+                return;
+            }
+            var master = LaborCalculator.Estimate(staffMonth, view, useImportedInsurance: false);
+            var record = view.Insurance.GetValueOrDefault(staffMonth.Staff.EmployeeNo);
+            if (record == null)
+            {
+                if (master.SocialInsuranceTotal > 0)
+                {
+                    staffMonth.MonthWarnings.Add($"社会保険料：月別社会保険料一覧（{Fmt.Month(view.InsuranceBatch!.TargetMonth!)}支給）にこのスタッフがいません（本システムの計算では {Fmt.Yen(master.SocialInsuranceTotal)}円）");
+                }
+                return;
+            }
+            var diffs = InsuranceComparison.Compare(master, record).Where(d => d.Differs).ToList();
+            if (diffs.Count > 0)
+            {
+                staffMonth.MonthWarnings.Add("社会保険料がスタッフナビゲーターの控除額と一致しません（" +
+                    string.Join("、", diffs.Select(d => $"{d.Label} 本システム{Fmt.Yen(d.Calculated)}円／スタッフナビゲーター{Fmt.Yen(d.Imported)}円")) +
+                    "）。等級・料率・加入状況を確認してください");
+            }
         }
 
         /// <summary>
@@ -289,22 +487,31 @@ namespace StaffNavi.Services
 
         /// <summary>
         /// 指定年（支給年）の賃金台帳。スタッフ番号 → 支給月（1～12月）ごとの値。
-        /// 給与計算書CSVを取り込んだ月はその値、未取込の月はタイムシートから試算する。
+        /// source が Calculated（既定）の場合は、勤務表（補正後）から本システムで計算した値（賃金の修正を反映）を使い、
+        /// 給与計算書CSVの差引支給額を比較用に持つ。Payroll の場合は、給与計算書CSVを取り込んだ月はその値、未取込の月は本システムの計算値を使う。
         /// </summary>
-        public Dictionary<string, LedgerMonth?[]> GetLedgerBook(int year, string? employeeNo = null)
+        public Dictionary<string, LedgerMonth?[]> GetLedgerBook(int year, string? employeeNo = null, LedgerSource source = LedgerSource.Calculated)
         {
             var settings = repo.GetSettings();
             var staff = repo.GetStaff().ToDictionary(s => s.EmployeeNo);
             var book = new Dictionary<string, LedgerMonth?[]>();
             LedgerMonth?[] Row(string emp) => book.TryGetValue(emp, out var row) ? row : book[emp] = new LedgerMonth?[12];
 
+            var payrollBook = new Dictionary<(string Emp, int Index), LedgerMonth>();
             var payrolls = repo.GetBatches().Where(b => b.Kind == ImportKind.Payroll && b.TargetMonth?.StartsWith($"{year}-") == true)
                 .GroupBy(b => b.TargetMonth).Select(g => g.OrderByDescending(b => b.ImportedAt).First());
             foreach (var batch in payrolls)
             {
                 foreach (var record in repo.GetBatchData(batch.Id).Payroll.Where(r => employeeNo == null || r.EmployeeNo == employeeNo))
                 {
-                    Row(record.EmployeeNo)[record.PayDate.Month - 1] = LedgerMonth.FromPayroll(record, staff.GetValueOrDefault(record.EmployeeNo), batch.FileName);
+                    payrollBook[(record.EmployeeNo, record.PayDate.Month - 1)] = LedgerMonth.FromPayroll(record, staff.GetValueOrDefault(record.EmployeeNo), batch.FileName);
+                }
+            }
+            if (source == LedgerSource.Payroll)
+            {
+                foreach (var ((emp, index), ledger) in payrollBook)
+                {
+                    Row(emp)[index] = ledger;
                 }
             }
 
@@ -318,8 +525,9 @@ namespace StaffNavi.Services
                     var row = Row(s.Staff.EmployeeNo);
                     if (row[index] == null)
                     {
-                        var estimate = LaborCalculator.Estimate(s, settings, view.PayDate, view.FirstDay, view.LastDay);
+                        var estimate = LaborCalculator.Estimate(s, view);
                         estimate.Source = view.SourceLabel;
+                        estimate.PayrollNetPay = payrollBook.GetValueOrDefault((s.Staff.EmployeeNo, index))?.NetPay;
                         row[index] = estimate;
                     }
                     else
@@ -426,6 +634,76 @@ namespace StaffNavi.Services
             repo.AddCorrection(correction);
             repo.AddLog(user, "補正", $"{staffMonth.Staff.Name}（{employeeNo}）{date:yyyy/MM/dd} {sheet.Order.Name}：" +
                 $"{correction.Before?.Describe() ?? "データなし"} → {after.Describe()}（理由：{correction.Reason}）", now);
+            return null;
+        }
+
+        /// <summary>計算した賃金を項目ごとに修正する（計算結果は残し、修正後の金額・理由を履歴として記録する）</summary>
+        public string? AddWageAdjustment(string month, string employeeNo, WageItem item, long amount, string reason, string? evidence, string user)
+        {
+            var view = GetMonth(month);
+            var staffMonth = view?.Staff.FirstOrDefault(s => s.Staff.EmployeeNo == employeeNo);
+            if (view == null || staffMonth == null)
+            {
+                return "対象のスタッフが見つかりません。";
+            }
+            if (string.IsNullOrWhiteSpace(reason))
+            {
+                return "修正理由を入力してください。";
+            }
+            if (amount is < 0 or > 10_000_000)
+            {
+                return "金額の値が正しくありません。";
+            }
+            var before = staffMonth.Wages.Final(item);
+            if (before == amount)
+            {
+                return "変更内容がありません。";
+            }
+            var now = Clock.Now;
+            var adjustment = new WageAdjustment
+            {
+                Id = $"W{now:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6]}",
+                Month = view.Month,
+                EmployeeNo = employeeNo,
+                StaffName = staffMonth.Staff.Name,
+                Item = item,
+                Calculated = staffMonth.Wages.Calculated.GetValueOrDefault(item),
+                Before = before,
+                After = amount,
+                Reason = reason.Trim(),
+                Evidence = string.IsNullOrWhiteSpace(evidence) ? null : evidence.Trim(),
+                AdjustedBy = user,
+                AdjustedAt = now,
+            };
+            repo.UpdateWageAdjustments(list => list.Add(adjustment));
+            repo.AddLog(user, "賃金修正", $"{staffMonth.Staff.Name}（{employeeNo}）{Fmt.Month(view.Month)} {item.Label()}：" +
+                $"{Fmt.Yen(before)}円 → {Fmt.Yen(amount)}円（理由：{adjustment.Reason}）", now);
+            return null;
+        }
+
+        /// <summary>賃金の修正を取り消す（計算額に戻す。記録は削除しない）</summary>
+        public string? RevokeWageAdjustment(string id, string user)
+        {
+            WageAdjustment? target = null;
+            repo.UpdateWageAdjustments(list =>
+            {
+                target = list.FirstOrDefault(a => a.Id == id && !a.Revoked);
+                if (target != null)
+                {
+                    // 同じ項目の修正はまとめて取り消し、計算額に戻す
+                    foreach (var a in list.Where(a => !a.Revoked && a.Month == target.Month && a.EmployeeNo == target.EmployeeNo && a.Item == target.Item))
+                    {
+                        a.Revoked = true;
+                        a.RevokedBy = user;
+                        a.RevokedAt = Clock.Now;
+                    }
+                }
+            });
+            if (target == null)
+            {
+                return "対象の修正が見つからないか、すでに取消済みです。";
+            }
+            repo.AddLog(user, "賃金修正", $"{target.StaffName}（{target.EmployeeNo}）{Fmt.Month(target.Month)} {target.Item.Label()} の修正を取り消し、計算額に戻しました");
             return null;
         }
 

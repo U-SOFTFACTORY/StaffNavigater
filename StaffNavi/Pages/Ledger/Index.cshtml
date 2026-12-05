@@ -11,13 +11,16 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">賃金台帳</h1>
-        <div class="page-sub">スタッフナビゲーターの給与計算書CSVから、先方の賃金台帳（Excel）と同じ様式で1年分を自動作成します</div>
+        <div class="page-sub">勤務表（補正後）と賃金の修正を反映して、先方の賃金台帳（Excel）と同じ様式で1年分を作成します</div>
     </div>
     @if (current != null)
     {
         <div class="d-flex gap-2 flex-wrap">
-            <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-emp="@current.EmployeeNo">@Icons.Svg("download", 16) CSV出力（賃金台帳CSV形式）</a>
-            <a class="btn btn-primary" asp-page="/Output/Print" asp-route-type="ledger" asp-route-year="@Model.Year" asp-route-emp="@current.EmployeeNo" target="_blank">@Icons.Svg("printer", 16) 提出用PDF</a>
+            <div class="btn-group">
+                <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" asp-route-format="csv">@Icons.Svg("download", 16) CSV</a>
+                <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" asp-route-format="excel">@Icons.Svg("download", 16) Excel</a>
+            </div>
+            <a class="btn btn-primary" asp-page="/Output/Print" asp-route-type="ledger" asp-route-year="@Model.Year" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" target="_blank">@Icons.Svg("printer", 16) 提出用PDF</a>
         </div>
     }
 </div>
@@ -35,6 +38,11 @@
     <div class="col-lg-3">
         <div class="panel">
             <form method="get" class="mb-3">
+                <label class="form-label small text-muted mb-1">作成元</label>
+                <select class="form-select mb-2" name="source" onchange="this.form.submit()">
+                    <option value="">本システムの計算（補正・修正後）</option>
+                    <option value="payroll" selected="@(Model.Source == "payroll")">給与計算書（スタッフナビゲーター）</option>
+                </select>
                 <label class="form-label small text-muted mb-1">対象年（支給年）</label>
                 <select class="form-select mb-2" name="year" onchange="this.form.submit()">
                     @foreach (var y in Model.Years)
@@ -56,7 +64,7 @@
             <div class="staff-list">
                 @foreach (var s in Model.StaffList)
                 {
-                    <a class="staff-item @(s == current ? "active" : "")" asp-route-year="@Model.Year" asp-route-site="@Model.Site" asp-route-q="@Model.Q" asp-route-emp="@s.EmployeeNo">
+                    <a class="staff-item @(s == current ? "active" : "")" asp-route-year="@Model.Year" asp-route-site="@Model.Site" asp-route-q="@Model.Q" asp-route-source="@Model.Source" asp-route-emp="@s.EmployeeNo">
                         <span>
                             <span class="name d-block">@s.Name</span>
                             <span class="meta">@s.EmployeeNo・@string.Join("／", Model.Workplaces.GetValueOrDefault(s.EmployeeNo) ?? [])</span>
@@ -93,16 +101,24 @@
                                             <div>
                                                 @if (col.IsEstimate)
                                                 {
-                                                    <span class="pill pill-orange" title="給与計算書が未取込のため、勤務表から試算しています">試算</span>
+                                                    <span class="pill pill-blue" title="勤務表（補正後）と賃金の修正から本システムで計算">計算</span>
                                                 }
                                                 else
                                                 {
-                                                    <span class="pill pill-green" title="@col.Source">確定</span>
+                                                    <span class="pill pill-green" title="@col.Source">給与計算書</span>
                                                 }
                                             </div>
                                             @if (col.CorrectionCount > 0)
                                             {
                                                 <div><a class="pill pill-orange" asp-page="/Timesheet/Index" asp-route-month="@col.PeriodStart.ToString("yyyy-MM")" asp-route-emp="@current.EmployeeNo">補正@(col.CorrectionCount)</a></div>
+                                            }
+                                            @if (col.AdjustmentCount > 0)
+                                            {
+                                                <div><a class="pill pill-orange" href="@Url.Page("/Timesheet/Index", new { month = col.PeriodStart.ToString("yyyy-MM"), emp = current.EmployeeNo })#wages">修正@(col.AdjustmentCount)</a></div>
+                                            }
+                                            @if (col.InsuranceSource != null)
+                                            {
+                                                <div><a class="pill pill-purple" asp-page="/Masters/Index" asp-route-tab="check" asp-route-month="@col.PayDate.ToString("yyyy-MM")" title="社会保険料は月別社会保険料一覧（スタッフナビゲーターの控除額）">社保@(col.CalculatedInsuranceTotal != col.SocialInsuranceTotal ? "≠" : "＝")</a></div>
                                             }
                                         }
                                     </th>
@@ -143,29 +159,60 @@
                                     <th class="fw-normal @(item.Strong ? "fw-bold" : "")">@item.Label</th>
                                     @foreach (var col in cols)
                                     {
-                                        <td class="num @(col?.IsEstimate == true ? "estimate" : "")">@(col != null ? StaffNavigatorFormat.FormatValue(item, col) : "")</td>
+                                        <td class="num @(col?.IsEstimate == true && Model.LedgerSource == LedgerSource.Payroll ? "estimate" : "")">@(col != null ? StaffNavigatorFormat.FormatValue(item, col) : "")</td>
                                     }
                                     <td class="num fw-bold">@(filled.Count > 0 ? StaffNavigatorFormat.Total(item, filled) : "")</td>
+                                </tr>
+                            }
+                            @if (Model.LedgerSource == LedgerSource.Calculated && filled.Any(c => c.PayrollNetPay != null))
+                            {
+                                var compared = filled.Where(c => c.PayrollNetPay != null).ToList();
+                                <tr class="group-start compare-row">
+                                    <th class="fw-normal">参考：給与計算書の差引支給額</th>
+                                    @foreach (var col in cols)
+                                    {
+                                        <td class="num">@(col?.PayrollNetPay != null ? Fmt.Yen(col.PayrollNetPay.Value) : "")</td>
+                                    }
+                                    <td class="num">@Fmt.Yen(compared.Sum(c => c.PayrollNetPay!.Value))</td>
+                                </tr>
+                                <tr class="compare-row">
+                                    <th class="fw-normal">差額（本システム－給与計算書）</th>
+                                    @foreach (var col in cols)
+                                    {
+                                        var diff = col?.PayrollNetPay != null ? col.NetPay - col.PayrollNetPay.Value : (long?)null;
+                                        <td class="num @(diff > 0 ? "text-danger fw-bold" : diff < 0 ? "text-primary fw-bold" : "text-muted")">@(diff == null ? "" : diff == 0 ? "0" : diff.Value.ToString("+#,0;-#,0"))</td>
+                                    }
+                                    @{
+                                        var totalDiff = compared.Sum(c => c.NetPay - c.PayrollNetPay!.Value);
+                                    }
+                                    <td class="num fw-bold">@(totalDiff == 0 ? "0" : totalDiff.ToString("+#,0;-#,0"))</td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
-                <div class="note-box mt-3">
-                    @Icons.Svg("help", 18)
-                    <div>
-                        項目と並び順は、先方の賃金台帳（Excel「印刷用」シート）に合わせています。<span class="pill pill-green">確定</span> の月はスタッフナビゲーターの<strong>給与計算書CSV</strong>（例：26.10支給給与計算書.csv）の値をそのまま転記しています。
-                        給与計算書の「課税他１～１０（休業補償など）」は「その他課税」、「非課税他１～５（保安講習受講など）」は「その他非課税」、「債権差押・紙明細発行料など」は「控除」に合計しています。
-                        支給日は締日（末日）の翌月@(Model.Columns.FirstOrDefault(c => c != null) is { } first ? first.PayDate.Day : 25)日前後（土日の場合は直前の平日）です。
-                    </div>
-                </div>
-                @if (filled.Any(c => c.IsEstimate))
+                @if (Model.LedgerSource == LedgerSource.Calculated)
                 {
-                    <div class="note-box warn mt-2">
-                        @Icons.Svg("alert", 18)
-                        <div><span class="pill pill-orange">試算</span> の月は給与計算書が未取込のため、勤務表から簡易計算した参考値です（受注ごとの単価、社会保険料は等級の標準報酬月額×料率）。給与計算書CSVを取り込むと確定値に置き換わります。</div>
+                    <div class="note-box mt-3">
+                        @Icons.Svg("help", 18)
+                        <div>
+                            <span class="pill pill-blue">計算</span> の月は、勤務表（補正後）から本システムで計算した値です。勤務表で<strong>補正</strong>した勤怠と、<strong>修正</strong>した賃金（基本給・残業手当・深夜手当など）を反映しています。
+                            社会保険料は、月別社会保険料一覧（スタッフナビゲーター）を取り込んだ月はその控除額（<span class="pill pill-purple">社保＝</span>はマスタの計算と一致、<span class="pill pill-purple">社保≠</span>は不一致）、取り込んでいない月は<a asp-page="/Masters/Index" asp-route-tab="insurance">マスタ</a>の年度別・都道府県別の料率で計算しています。
+                            スタッフナビゲーターの給与計算書と並行して確認できるよう、下段に給与計算書の差引支給額と差額を表示しています（作成元を「給与計算書」に切り替えると、給与計算書の値で表示します）。
+                        </div>
                     </div>
                 }
+                else
+                {
+                    <div class="note-box mt-3">
+                        @Icons.Svg("help", 18)
+                        <div>
+                            <span class="pill pill-green">給与計算書</span> の月はスタッフナビゲーターの<strong>給与計算書CSV</strong>（例：26.10支給給与計算書.csv）の値をそのまま転記しています。給与計算書が未取込の月は本システムの計算値（<span class="pill pill-blue">計算</span>）です。
+                            給与計算書の「課税他１～１０（休業補償など）」は「その他課税」、「非課税他１～５（保安講習受講など）」は「その他非課税」、「債権差押・紙明細発行料など」は「控除」に合計しています。
+                        </div>
+                    </div>
+                }
+                <div class="small text-muted mt-2">項目と並び順は、先方の賃金台帳（Excel「印刷用」シート）に合わせています（2026年4月からの「子ども・子育て支援金」を追加）。支給日は締日（末日）の翌月@(Model.Columns.FirstOrDefault(c => c != null) is { } first ? first.PayDate.Day : 25)日前後（土日の場合は直前の平日）です。</div>
             </div>
         }
     </div>
