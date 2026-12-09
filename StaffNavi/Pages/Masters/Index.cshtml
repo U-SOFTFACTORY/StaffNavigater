@@ -37,6 +37,7 @@ else if (Model.Tab == "check")
 }
 else if (Model.Tab == "minwage")
 {
+    <partial name="_MinWageBasis" />
     <div class="panel">
         <div class="d-flex flex-wrap gap-2 align-items-end justify-content-between mb-3">
             <form method="get" class="d-flex gap-2 align-items-end">
@@ -61,10 +62,6 @@ else if (Model.Tab == "minwage")
                     <button class="btn btn-outline-primary text-nowrap" type="submit">@Icons.Svg("upload", 16) Excel取込</button>
                 </form>
             </div>
-        </div>
-        <div class="small text-muted mb-2">
-            最低賃金の判定：<strong>@(minWageByBranch ? "スタッフごとの支部（エリア設定の都道府県の額）" : "就業先（SS）の都道府県のまま")</strong>
-            （<a href="/Settings/Index">設定</a>で変更できます）
         </div>
         <form method="post" asp-page-handler="SaveWages">
             <input type="hidden" name="year" value="@Model.Year" />

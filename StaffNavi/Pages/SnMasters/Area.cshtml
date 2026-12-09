@@ -10,6 +10,8 @@
         MasterData.PrefectureNames.Where(p => p == a.Prefecture || Model.Map.GetValueOrDefault(p) == a.Name).ToList();
 }
 
+<partial name="_MinWageBasis" />
+
 <div class="panel mb-3">
     <div class="panel-title"><h2>エリア（支部）と対象の都道府県</h2><span class="small text-muted">@Model.Map.Count 件の都道府県を、ほかの都道府県の料率・金額で計算</span></div>
     <div class="area-cards">
@@ -87,7 +89,7 @@
 
 @section Notes {
     <div class="small text-muted mt-2">
-        ここで設定したエリアは、健康保険料率の計算に適用されます（各マスタにも「エリア」として表示します）。地域別最低賃金にも使うかどうかは、<a href="/Settings/Index">設定</a>の「最低賃金の判定に使う都道府県」で選びます（現在：@(Model.MinWageByBranch ? "スタッフごとの支部" : "就業先の都道府県のまま")）。
+        ここで設定したエリアは、健康保険料率の計算に適用されます（各マスタにも「エリア」として表示します）。地域別最低賃金にも使うかどうかは、この画面上部の「最低賃金の判定に使う都道府県」で選びます（現在：@(Model.MinWageByBranch ? "スタッフごとの支部" : "就業先の都道府県のまま")）。
         料率・最低賃金のマスタは都道府県別のまま持ち、計算するときにエリアで選んだ都道府県の値を使います（例：宮崎県のエリアに鹿児島県を選ぶと、宮崎県のSS・スタッフは鹿児島県の値で計算）。
     </div>
 }

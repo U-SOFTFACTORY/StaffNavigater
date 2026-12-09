@@ -22,7 +22,6 @@ namespace StaffNavi.Pages.Settings
         public decimal IncomeTaxPercent { get; set; }
         public decimal IncomeTaxOtsuPercent { get; set; }
         public bool CheckMinimumWage { get; set; }
-        public MinimumWageBasis MinimumWageBasis { get; set; }
         public bool CheckSocialInsurance { get; set; }
         public int SocialInsuranceHours { get; set; } = 88;
 
@@ -41,7 +40,6 @@ namespace StaffNavi.Pages.Settings
             IncomeTaxPercent = s.IncomeTaxRate * 100,
             IncomeTaxOtsuPercent = s.IncomeTaxRateOtsu * 100,
             CheckMinimumWage = s.CheckMinimumWage,
-            MinimumWageBasis = s.MinimumWageBasis,
             CheckSocialInsurance = s.CheckSocialInsurance,
             SocialInsuranceHours = s.SocialInsuranceHours,
         };
@@ -61,7 +59,6 @@ namespace StaffNavi.Pages.Settings
             s.IncomeTaxRate = IncomeTaxPercent / 100;
             s.IncomeTaxRateOtsu = IncomeTaxOtsuPercent / 100;
             s.CheckMinimumWage = CheckMinimumWage;
-            s.MinimumWageBasis = Enum.IsDefined(MinimumWageBasis) ? MinimumWageBasis : MinimumWageBasis.Workplace;
             s.CheckSocialInsurance = CheckSocialInsurance;
             s.SocialInsuranceHours = SocialInsuranceHours;
         }
@@ -73,13 +70,17 @@ namespace StaffNavi.Pages.Settings
 
         [BindProperty]
         public SettingsInput Input { get; set; } = new();
+        /// <summary>最低賃金をスタッフの支部で判定する設定か（切替は最低賃金・エリア設定マスタ）</summary>
+        public bool MinWageByBranch { get; private set; }
 
         public List<WorkOrder> Orders { get; private set; } = [];
         public MasterSet Masters { get; private set; } = new([], []);
 
         public void OnGet()
         {
-            Input = SettingsInput.From(repo.GetSettings());
+            var settings = repo.GetSettings();
+            Input = SettingsInput.From(settings);
+            MinWageByBranch = settings.MinimumWageBasis == MinimumWageBasis.StaffBranch;
             Orders = repo.GetOrders();
             Masters = MasterSet.Load(repo);
         }

@@ -6,6 +6,8 @@
     var used = Repo.GetOrders().Select(o => o.Prefecture).OfType<string>().Distinct().Order().ToList();
 }
 
+<partial name="_MinWageBasis" />
+
 <div class="panel">
     <div class="panel-title">
         <h2>特定（産業別）最低賃金</h2>

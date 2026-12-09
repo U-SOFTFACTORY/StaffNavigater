@@ -34,6 +34,21 @@ namespace StaffNavi.Pages.SnMasters
             InsurancePrefectures = repo.GetStaff().Select(s => s.InsurancePrefecture != "" ? s.InsurancePrefecture : settings.DefaultInsurancePrefecture).ToHashSet();
         }
 
+        /// <summary>最低賃金の判定に使う都道府県を切り替える（各マスタ画面上部の切替から呼ばれ、元の画面に戻る）</summary>
+        public IActionResult OnPostMinWageBasis(MinimumWageBasis basis, string? returnUrl)
+        {
+            if (Enum.IsDefined(basis))
+            {
+                var settings = repo.GetSettings();
+                settings.MinimumWageBasis = basis;
+                repo.SaveSettings(settings);
+                var label = basis == MinimumWageBasis.StaffBranch ? "スタッフごとの支部" : "就業先（SS）の都道府県";
+                repo.AddLog(User.Identity?.Name ?? "", "マスタ", $"最低賃金の判定に使う都道府県を「{label}」に変更しました");
+                TempData["Message"] = $"最低賃金の判定を「{label}」に変更しました。要確認の判定に反映されます。";
+            }
+            return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage();
+        }
+
         /// <summary>エリア設定を保存する（空欄＝都道府県のまま計算）</summary>
         public IActionResult OnPost(Dictionary<string, string> area)
         {

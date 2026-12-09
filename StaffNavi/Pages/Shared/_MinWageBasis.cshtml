@@ -1,0 +1,30 @@
+@inject LaborRepository Repo
+@{
+    // 最低賃金の判定に使う都道府県の切替（最低賃金・エリア設定の各マスタ画面の上部に表示）。
+    // 保存はエリア設定マスタのハンドラで行い、元の画面に戻る
+    var basis = Repo.GetSettings().MinimumWageBasis;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+<form method="post" action="/SnMasters/Area?handler=MinWageBasis" asp-antiforgery="true" class="minwage-basis panel mb-3">
+    <input type="hidden" name="returnUrl" value="@returnUrl" />
+    <div class="d-flex flex-wrap align-items-center gap-3">
+        <div class="fw-bold">@Icons.Svg("coin", 18, "blue") 最低賃金の判定に使う都道府県</div>
+        <div class="btn-group" role="group">
+            <input class="btn-check" type="radio" name="basis" value="@MinimumWageBasis.Workplace" id="mwb-workplace" checked="@(basis == MinimumWageBasis.Workplace)" onchange="this.form.submit()" />
+            <label class="btn btn-outline-primary" for="mwb-workplace">就業先（SS）の都道府県</label>
+            <input class="btn-check" type="radio" name="basis" value="@MinimumWageBasis.StaffBranch" id="mwb-branch" checked="@(basis == MinimumWageBasis.StaffBranch)" onchange="this.form.submit()" />
+            <label class="btn btn-outline-primary" for="mwb-branch">スタッフごとの支部</label>
+        </div>
+    </div>
+    <div class="small text-muted mt-2">
+        @if (basis == MinimumWageBasis.StaffBranch)
+        {
+            <span>スタッフ全データの「保険料率」（支部）を、<a href="/SnMasters/Area">エリア設定</a>で選んだ都道府県の最低賃金と比べます。</span>
+        }
+        else
+        {
+            <span>就業先（SS）の所在地の都道府県の最低賃金と比べます（エリア設定は使いません）。</span>
+        }
+        法令上、地域別最低賃金は就業先（派遣先）の所在地の額が適用されます。切り替えると、すぐに要確認の判定に反映されます。
+    </div>
+</form>
