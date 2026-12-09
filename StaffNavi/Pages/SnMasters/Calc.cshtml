@@ -90,8 +90,8 @@
         <div class="no">5</div>
         <div>
             <h3>最低賃金を確認する</h3>
-            <div class="small">就業先事業所の所在地から都道府県を求め、勤務日に適用される最低賃金（特定最低賃金があれば高い方）と単価を比べます。下回る場合は「要確認」にします。</div>
-            <div class="calc-src"><a href="/SnMasters/Client">クライアントマスタ｜就業先事業所</a><a class="orig" href="/Masters/Index?tab=minwage">地域別最低賃金マスタ</a><a class="orig" href="/SnMasters/IndustryWage">特定（産業別）最低賃金マスタ</a></div>
+            <div class="small">就業先事業所の所在地から都道府県を求め（エリア設定があればエリアの都道府県に読み替え）、勤務日に適用される最低賃金（特定最低賃金があれば高い方）と単価を比べます。下回る場合は「要確認」にします。</div>
+            <div class="calc-src"><a href="/SnMasters/Client">クライアントマスタ｜就業先事業所</a><a class="orig" href="/Masters/Index?tab=minwage">地域別最低賃金マスタ</a><a class="orig" href="/SnMasters/IndustryWage">特定（産業別）最低賃金マスタ</a><a class="orig" href="/SnMasters/Area">エリア設定マスタ</a></div>
         </div>
     </div>
     <div class="calc-step">
@@ -102,7 +102,7 @@
                 スタッフの保険タブの加入状況・取得日・喪失日・等級から、健康保険（40〜64歳は介護保険マスタ）・厚生年金・子ども・子育て支援金を求めます。
                 控除する月は、基本マスタの「社会保険料の徴収方法」（翌月徴収／当月徴収）で決めます。等級は算定・月変で決まった値をスタッフ登録に登録します（給与から毎月求めるものではありません）。
             </div>
-            <div class="calc-src"><a href="/SnMasters/Staff">スタッフ登録｜保険タブ</a><a href="/SnMasters/Health">健康保険マスタ</a><a href="/SnMasters/Care">介護保険マスタ</a><a href="/SnMasters/Pension">厚生年金マスタ</a><a class="orig" href="/SnMasters/ChildSupport">子ども・子育て支援金マスタ</a><a href="/SnMasters/Basic">基本マスタ｜保険料タブ</a></div>
+            <div class="calc-src"><a href="/SnMasters/Staff">スタッフ登録｜保険タブ</a><a href="/SnMasters/Health">健康保険マスタ</a><a href="/SnMasters/Care">介護保険マスタ</a><a href="/SnMasters/Pension">厚生年金マスタ</a><a class="orig" href="/SnMasters/ChildSupport">子ども・子育て支援金マスタ</a><a href="/SnMasters/Basic">基本マスタ｜保険料タブ</a><a class="orig" href="/SnMasters/Area">エリア設定マスタ</a></div>
             <div class="calc-formula">例）健康保険 @(hg)等級（@Y(hStd)）× @Pct(healthRate) ÷ 2 ＝ @Y(health)
 　　子ども・子育て支援金 @Y(hStd) × @Pct(rates.ChildSupportRate) ÷ 2 ＝ @Y(child)
 　　厚生年金 @(pg)等級（@Y(pStd)）× @Pct(rates.PensionRate) ÷ 2 ＝ @Y(pension)</div>

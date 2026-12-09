@@ -20,10 +20,12 @@ namespace StaffNavi.Pages
         public List<(StaffMonth Staff, string Message)> MonthAlerts { get; private set; } = [];
         public List<Correction> RecentCorrections { get; private set; } = [];
         public List<ImportBatch> RecentBatches { get; private set; } = [];
+        public List<ImportStatus> ImportStatus { get; private set; } = [];
 
         public void OnGet()
         {
             Latest = labor.GetMonth(null);
+            ImportStatus = labor.GetImportStatus();
             StaffCount = Latest?.Staff.Count ?? 0;
             SiteCount = Latest?.Sheets.Select(s => s.Order.Workplace).Distinct().Count() ?? 0;
             MultiSiteCount = Latest?.Staff.Count(s => s.Sheets.Count > 1) ?? 0;

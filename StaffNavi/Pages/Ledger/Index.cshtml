@@ -11,7 +11,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">賃金台帳</h1>
-        <div class="page-sub">勤務表（補正後）と賃金の修正を反映して、先方の賃金台帳（Excel）と同じ様式で1年分を作成します</div>
+        <div class="page-sub">スタッフナビゲーターの賃金台帳CSV（または本システムの計算）から、先方の賃金台帳（Excel「印刷用」）と同じ様式で1年分を作成します</div>
     </div>
     @if (current != null)
     {
@@ -40,7 +40,8 @@
             <form method="get" class="mb-3">
                 <label class="form-label small text-muted mb-1">作成元</label>
                 <select class="form-select mb-2" name="source" onchange="this.form.submit()">
-                    <option value="">本システムの計算（補正・修正後）</option>
+                    <option value="ledger" selected="@(Model.Source == "ledger")">賃金台帳CSV（スタッフナビゲーター）@(Model.HasSnLedger ? "" : "・未取込")</option>
+                    <option value="calc" selected="@(Model.Source == "calc")">本システムの計算（補正・修正後）</option>
                     <option value="payroll" selected="@(Model.Source == "payroll")">給与計算書（スタッフナビゲーター）</option>
                 </select>
                 <label class="form-label small text-muted mb-1">対象年（支給年）</label>
@@ -105,7 +106,7 @@
                                                 }
                                                 else
                                                 {
-                                                    <span class="pill pill-green" title="@col.Source">給与計算書</span>
+                                                    <span class="pill pill-green" title="@col.Source">@(Model.LedgerSource == LedgerSource.SnLedger ? "賃金台帳CSV" : "給与計算書")</span>
                                                 }
                                             </div>
                                             @if (col.CorrectionCount > 0)
@@ -151,7 +152,7 @@
                             @{
                                 var previousGroup = 0;
                             }
-                            @foreach (var item in StaffNavigatorFormat.LedgerItems)
+                            @foreach (var item in StaffNavigatorFormat.ItemsFor(filled))
                             {
                                 var cls = (item.Group != previousGroup && previousGroup != 0 ? "group-start " : "") + (item.Strong ? "fw-bold table-light" : "");
                                 previousGroup = item.Group;
@@ -159,7 +160,7 @@
                                     <th class="fw-normal @(item.Strong ? "fw-bold" : "")">@item.Label</th>
                                     @foreach (var col in cols)
                                     {
-                                        <td class="num @(col?.IsEstimate == true && Model.LedgerSource == LedgerSource.Payroll ? "estimate" : "")">@(col != null ? StaffNavigatorFormat.FormatValue(item, col) : "")</td>
+                                        <td class="num @(col?.IsEstimate == true && Model.LedgerSource != LedgerSource.Calculated ? "estimate" : "")">@(col != null ? StaffNavigatorFormat.FormatValue(item, col) : "")</td>
                                     }
                                     <td class="num fw-bold">@(filled.Count > 0 ? StaffNavigatorFormat.Total(item, filled) : "")</td>
                                 </tr>
@@ -202,6 +203,28 @@
                         </div>
                     </div>
                 }
+                else if (Model.LedgerSource == LedgerSource.SnLedger)
+                {
+                    <div class="note-box mt-3">
+                        @Icons.Svg("help", 18)
+                        <div>
+                            <span class="pill pill-green">賃金台帳CSV</span> の月は、スタッフナビゲーターの<strong>賃金台帳CSV</strong>（給与管理｜賃金台帳印刷｜CSV）の値です。
+                            先方の賃金台帳Excelと同じく、各項目はCSVの値をそのまま使い、課税支給額・雇用保険対象額・社保合計・課税対象額・総控除額・差引支給額は「印刷用」シートと同じ式で求めています。
+                            @if (!Model.HasSnLedger)
+                            {
+                                <span>賃金台帳CSVがまだ取り込まれていないため、<a asp-page="/Import/Index">CSV取込</a>から取り込んでください。</span>
+                            }
+                            else
+                            {
+                                <span>賃金台帳CSVがない月は本システムの計算値（<span class="pill pill-blue">計算</span>）です。</span>
+                                @if (Model.SnLedgerStatus?.Latest is { } latest)
+                                {
+                                    <div class="mt-1">賃金台帳CSVは <strong>@Fmt.Month(latest)支給分まで</strong>取込済みです@(Model.SnLedgerStatus.Missing.Count > 0 ? $"（抜けている月：{string.Join("・", Model.SnLedgerStatus.Missing.Select(Fmt.Month))}）" : "")。<a asp-page="/Import/Index">取込状況 →</a></div>
+                                }
+                            }
+                        </div>
+                    </div>
+                }
                 else
                 {
                     <div class="note-box mt-3">
@@ -212,7 +235,7 @@
                         </div>
                     </div>
                 }
-                <div class="small text-muted mt-2">項目と並び順は、先方の賃金台帳（Excel「印刷用」シート）に合わせています（2026年4月からの「子ども・子育て支援金」を追加）。支給日は締日（末日）の翌月@(Model.Columns.FirstOrDefault(c => c != null) is { } first ? first.PayDate.Day : 25)日前後（土日の場合は直前の平日）です。</div>
+                <div class="small text-muted mt-2">項目と並び順は、先方の賃金台帳（Excel「印刷用」シート）と同じです（「子ども・子育て支援金」は金額がある場合だけ表示）。支給日は締日（末日）の翌月@(Model.Columns.FirstOrDefault(c => c != null) is { } first ? first.PayDate.Day : 25)日前後（土日の場合は直前の平日）です。</div>
             </div>
         }
     </div>

@@ -103,10 +103,11 @@
 @if (Model.Payroll.Count > 0)
 {
     <div class="panel mt-3">
-        <div class="panel-title"><h2>給与計算書（@Model.Payroll.Count 件@(Model.Payroll.Count > MaxRows ? $"、先頭{MaxRows}件を表示" : "")）</h2></div>
+        @{ var isLedger = Model.Payroll[0].Values.ContainsKey("種別"); }
+        <div class="panel-title"><h2>@(isLedger ? "賃金台帳" : "給与計算書")（@Model.Payroll.Count 件@(Model.Payroll.Count > MaxRows ? $"、先頭{MaxRows}件を表示" : "")）</h2></div>
         <div class="table-wrap" style="max-height: 480px">
             <table class="table table-app table-sm">
-                <thead><tr><th class="num">行</th><th>ｽﾀｯﾌ番号</th><th>ｽﾀｯﾌ氏名</th><th>ｽﾀｯﾌ区分</th><th class="num">出勤日数</th><th class="num">基本時間</th><th class="num">普通残時間</th><th class="num">深夜時間</th><th class="num">総支給額</th><th class="num">総控除額</th><th class="num">差引支給額</th><th>支払日</th></tr></thead>
+                <thead><tr><th class="num">行</th><th>ｽﾀｯﾌ番号</th><th>ｽﾀｯﾌ氏名</th><th>@(isLedger ? "性別" : "ｽﾀｯﾌ区分")</th><th class="num">出勤日数</th><th class="num">基本時間</th><th class="num">普通残時間</th><th class="num">深夜時間</th><th class="num">総支給額</th><th class="num">総控除額</th><th class="num">差引支給額</th><th>支払日</th></tr></thead>
                 <tbody>
                     @foreach (var p in Model.Payroll.Take(MaxRows))
                     {
@@ -115,7 +116,7 @@
                             <td class="num">@p.LineNo</td>
                             <td>@p.EmployeeNo</td>
                             <td>@p.Name</td>
-                            <td class="small">@v.GetValueOrDefault("ｽﾀｯﾌ区分")</td>
+                            <td class="small">@v.GetValueOrDefault(isLedger ? "性別" : "ｽﾀｯﾌ区分")</td>
                             <td class="num">@v.GetValueOrDefault("出勤日数")</td>
                             <td class="num">@v.GetValueOrDefault("基本時間")</td>
                             <td class="num">@v.GetValueOrDefault("普通残時間")</td>

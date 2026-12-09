@@ -19,11 +19,13 @@ namespace StaffNavi.Pages.Ledger
         [BindProperty(SupportsGet = true)]
         public string? Q { get; set; }
 
-        /// <summary>作成元（calc：本システムの計算（既定）、payroll：給与計算書CSV）</summary>
+        /// <summary>作成元（calc：本システムの計算、payroll：給与計算書CSV、ledger：賃金台帳CSV。未指定は賃金台帳CSVがあればそれ）</summary>
         [BindProperty(SupportsGet = true)]
         public string? Source { get; set; }
 
-        public LedgerSource LedgerSource => Source == "payroll" ? LedgerSource.Payroll : LedgerSource.Calculated;
+        public LedgerSource LedgerSource { get; private set; }
+
+        public bool HasSnLedger { get; private set; }
 
         public List<int> Years { get; private set; } = [];
         public List<string> Sites { get; private set; } = [];
@@ -34,8 +36,15 @@ namespace StaffNavi.Pages.Ledger
         /// <summary>支給月（1～12月）ごとの賃金台帳</summary>
         public LedgerMonth?[] Columns { get; private set; } = new LedgerMonth?[12];
 
+        /// <summary>賃金台帳CSVの取込状況（何月支給分まで取り込んであるか）</summary>
+        public ImportStatus? SnLedgerStatus { get; private set; }
+
         public void OnGet()
         {
+            HasSnLedger = labor.HasSnLedger();
+            SnLedgerStatus = HasSnLedger ? labor.GetImportStatus().FirstOrDefault(s => s.Kind == ImportKind.Ledger) : null;
+            LedgerSource = LedgerSourceExtensions.Parse(Source, HasSnLedger);
+            Source = LedgerSource.Key();
             Years = labor.GetYears();
             if (Years.Count == 0)
             {
@@ -47,8 +56,7 @@ namespace StaffNavi.Pages.Ledger
             var book = labor.GetLedgerBook(Year.Value, source: LedgerSource);
             var key = Q?.Replace(" ", "").Replace("　", "") ?? "";
             // 賃金台帳はその年に支給のあったスタッフが対象
-            StaffList = repo.GetStaff()
-                .Where(s => book.ContainsKey(s.EmployeeNo))
+            StaffList = labor.LedgerStaff(book)
                 .Where(s => string.IsNullOrEmpty(Site) || Workplaces.GetValueOrDefault(s.EmployeeNo)?.Contains(Site) == true)
                 .Where(s => key == "" || s.Name.Replace(" ", "").Contains(key) || s.EmployeeNo.Contains(key))
                 .OrderBy(s => s.EmployeeNo.PadLeft(8, '0'))
@@ -71,15 +79,19 @@ namespace StaffNavi.Pages.Ledger
             {
                 return RedirectToPage();
             }
-            var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders };
-            rows.AddRange(Columns.Where(c => c != null).Select(c => StaffNavigatorFormat.LedgerCsvRow(c!)));
-            var sourceLabel = LedgerSource == LedgerSource.Payroll ? "給与計算書" : "本システムの計算";
+            var filled = Columns.Where(c => c != null).Select(c => c!).ToList();
+            var child = StaffNavigatorFormat.HasChildSupport(filled);
+            var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.CsvHeadersFor(filled) };
+            rows.AddRange(filled.Select(c => StaffNavigatorFormat.CsvRowFor(c, child)));
+            var sourceLabel = LedgerSource.Label();
             var fileBase = $"賃金台帳_{Year}_{Current.EmployeeNo}";
             if (ExcelExport.ParseFormat(format) == ExportFormat.Excel)
             {
                 using var book = new ClosedXML.Excel.XLWorkbook();
-                ExcelExport.AddLedgerSheet(book, Year!.Value, Current, Columns, repo.GetSettings().CompanyName);
+                // 先方の賃金台帳Excelと同じく「csv」シート（賃金台帳CSVと同じ項目）と「印刷用」シート
                 ExcelExport.AddTable(book, "csv", rows);
+                ExcelExport.AddLedgerSheet(book, Year!.Value, Current, Columns, repo.GetSettings().CompanyName, "印刷用");
+                book.Worksheet("印刷用").SetTabActive();
                 repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をExcelで出力しました（{Year}年、{Current.Name}、{sourceLabel}）");
                 return File(ExcelExport.ToBytes(book), ExcelExport.ContentType, fileBase + ".xlsx");
             }

@@ -24,6 +24,22 @@ namespace StaffNavi.Services
 
         public static readonly string[] PrefectureNames = Prefectures.Select(p => p.Name).ToArray();
 
+        /// <summary>
+        /// エリア（ディーラウンドの支部。北から順）と、料率・最低賃金に使う都道府県。
+        /// 2026/12/09 打合せで確認：社会保険・最低賃金は県別ではなく支部（9エリア）で管理している。
+        /// </summary>
+        public static readonly (string Name, string Prefecture)[] Areas =
+        [
+            ("北海道", "北海道"), ("仙台", "宮城県"), ("大宮", "埼玉県"), ("東京", "東京都"), ("横浜", "神奈川県"),
+            ("静岡", "静岡県"), ("大阪", "大阪府"), ("福岡", "福岡県"), ("鹿児島", "鹿児島県"),
+        ];
+
+        /// <summary>
+        /// エリア設定の初期値（都道府県 → エリア名。ないものは都道府県のまま計算）。
+        /// どの都道府県がどの支部かはディーラウンドに入力してもらう。初期値は打合せで聞いた例（宮崎県→鹿児島）のみ。
+        /// </summary>
+        public static Dictionary<string, string> CreateAreaMap() => new() { ["宮崎県"] = "鹿児島" };
+
         /// <summary>住所や「東京」などの表記から都道府県名を求める（見つからない場合は null）</summary>
         public static string? FindPrefecture(string? text)
         {

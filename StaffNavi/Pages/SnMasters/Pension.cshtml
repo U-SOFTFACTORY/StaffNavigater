@@ -52,5 +52,6 @@
 </div>
 
 @section Notes {
+    <div class="mt-2"><partial name="_AreaSummary" model="@("厚生年金の料率は全国一律のため、エリアで金額は変わりません。")" /></div>
     <div class="small text-muted mt-2">厚生年金保険料率（@((rates.PensionRate * 100).ToString("0.###"))%、労使折半）は2017年9月から固定です。標準報酬月額の上限・下限の改定時に、等級の追加・変更を行います。</div>
 }

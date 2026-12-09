@@ -91,6 +91,14 @@
     </div>
 </div>
 
+<div class="panel mt-3">
+    <div class="panel-title">
+        <h2>取込状況</h2>
+        <a class="more" asp-page="/Import/Index">CSV取込へ →</a>
+    </div>
+    <partial name="_ImportStatus" model="Model.ImportStatus" />
+</div>
+
 <div class="panel mt-3" id="alerts">
     <div class="panel-title">
         <h2>要確認データ @(latest != null ? $"（{Fmt.Month(latest.Month)}）" : "")</h2>

@@ -90,6 +90,30 @@ namespace StaffNavi.Services
         /// <summary>速払金</summary>
         public long AdvancePayment { get; set; }
 
+        /// <summary>複製（キャッシュした値を画面ごとに書き換えずに使うため。コレクションを持たないので浅い複製でよい）</summary>
+        public LedgerMonth Clone() => (LedgerMonth)MemberwiseClone();
+
+        /// <summary>同じ月の給与データが複数ある場合に合算する（日数・時間・金額を足す。扶養家族人数は後の値）</summary>
+        public void Merge(LedgerMonth other)
+        {
+            foreach (var p in typeof(LedgerMonth).GetProperties().Where(p => p.CanWrite && p.Name != nameof(Dependents)))
+            {
+                if (p.PropertyType == typeof(long))
+                {
+                    p.SetValue(this, (long)p.GetValue(this)! + (long)p.GetValue(other)!);
+                }
+                else if (p.PropertyType == typeof(int) && p.Name.EndsWith("Minutes"))
+                {
+                    p.SetValue(this, (int)p.GetValue(this)! + (int)p.GetValue(other)!);
+                }
+                else if (p.PropertyType == typeof(decimal))
+                {
+                    p.SetValue(this, (decimal)p.GetValue(this)! + (decimal)p.GetValue(other)!);
+                }
+            }
+            Dependents = other.Dependents;
+        }
+
         public static LedgerMonth FromSummary(StaffMember staff, MonthSummary sum, DateOnly payDate, DateOnly periodStart, DateOnly periodEnd) => new()
         {
             EmployeeNo = staff.EmployeeNo,
@@ -190,6 +214,120 @@ namespace StaffNavi.Services
             ledger.NonTaxablePay = ledger.CommuteNonTaxable + ledger.OtherNonTaxable;
             ledger.TaxablePay = ledger.GrossPay - ledger.NonTaxablePay;
             return ledger;
+        }
+    }
+
+    /// <summary>
+    /// 賃金台帳CSV（スタッフナビゲーターの「給与管理｜賃金台帳印刷｜CSV」、マニュアル8.3の61項目）。
+    /// 先方は、このCSVを賃金台帳Excelの「csv」シートに貼り付け、「印刷用」シートの式で賃金台帳を作っている。
+    /// </summary>
+    public static class SnLedgerFormat
+    {
+        /// <summary>取込に必須の項目</summary>
+        public static readonly string[] Required = ["スタッフ番号", "スタッフ氏名", "種別", "対象年", "対象月", "支払日", "総支給額", "差引支給額"];
+
+        /// <summary>判別用（給与計算書CSVと区別する）</summary>
+        public static bool Matches(IReadOnlyCollection<string> header) =>
+            header.Contains("スタッフ番号") && header.Contains("種別") && header.Contains("対象月") && header.Contains("差引支給額");
+
+        /// <summary>
+        /// 1行から賃金台帳の1か月分を作る。各項目はCSVの値をそのまま使い、
+        /// 合計の行（課税支給額・雇用保険対象額・社保合計・課税対象額・総控除額・差引支給額など）は、
+        /// 先方Excel「印刷用」シートの式と同じ計算で求める（印刷用と同じ値にするため）。
+        /// </summary>
+        public static LedgerMonth ToLedger(PayrollRecord record, StaffMember? staff, string source)
+        {
+            var v = record.Values;
+            long Yen(string name) => long.TryParse(v.GetValueOrDefault(name, "").Replace(",", ""), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var x) ? x : 0;
+            decimal Num(string name) => decimal.TryParse(v.GetValueOrDefault(name, ""), NumberStyles.Number, CultureInfo.InvariantCulture, out var x) ? x : 0;
+            int Time(string name) => Fmt.ParseDuration(v.GetValueOrDefault(name));
+            DateOnly Date(string name, DateOnly fallback) =>
+                DateOnly.TryParse(v.GetValueOrDefault(name, "").TrimEnd('*'), CultureInfo.InvariantCulture, out var d) ? d : fallback;
+
+            var periodEnd = new DateOnly(record.PayDate.Year, record.PayDate.Month, 1).AddDays(-1);
+            var s = new LedgerMonth
+            {
+                EmployeeNo = record.EmployeeNo,
+                // 氏名は賃金台帳CSVの表記（全角空白など）をそのまま使う
+                Name = string.IsNullOrEmpty(record.Name) ? staff?.Name ?? "" : record.Name,
+                Gender = v.GetValueOrDefault("性別", staff?.Gender ?? ""),
+                Category = staff?.Category ?? "",
+                PayDate = record.PayDate,
+                PeriodStart = Date("対象期間開始日", new DateOnly(periodEnd.Year, periodEnd.Month, 1)),
+                PeriodEnd = Date("対象期間終了日", periodEnd),
+                Source = source,
+                WorkDays = Num("出勤日数"),
+                AbsenceDays = Num("欠勤日数"),
+                HolidayWorkDays = Num("休出日数"),
+                PaidLeaveDays = Num("有給日数"),
+                LateEarlyDays = Num("遅早日数"),
+                SpecialLeaveDays = Num("特別休暇日数"),
+                Leave2Days = Num("休暇２日数"),
+                Leave3Days = Num("休暇３日数"),
+                Leave4Days = Num("休暇４日数"),
+                BasicMinutes = Time("基本時間"),
+                OvertimeMinutes = Time("普通残時間"),
+                NightMinutes = Time("深夜時間"),
+                NightOvertimeMinutes = Time("深夜残時間"),
+                HolidayMinutes = Time("休出時間"),
+                OtherOvertimeMinutes = Time("その他時間外"),
+                PaidLeaveMinutes = Time("有給時間"),
+                LateEarlyMinutes = Time("遅早時間"),
+                BasicPay = Yen("基本"),
+                OvertimePay = Yen("普通残"),
+                NightPay = Yen("深夜"),
+                NightOvertimePay = Yen("深夜残"),
+                HolidayPay = Yen("休出"),
+                OtherOvertimePay = Yen("その他時間外手当"),
+                PaidLeavePay = Yen("有給手当"),
+                CommuteNonTaxable = Yen("交通費非課税"),
+                CommuteTaxable = Yen("交通費課税"),
+                LateEarlyDeduction = Yen("遅早控除"),
+                AbsenceDeduction = Yen("欠勤控除"),
+                LeavePay = Yen("休暇手当"),
+                LeaveDeduction = Yen("休暇控除"),
+                OtherTaxable = Yen("その他課税"),
+                OtherNonTaxable = Yen("その他非課税"),
+                Dependents = (int)Num("扶養家族人数"),
+                HealthInsurance = Yen("健康保険"),
+                CareInsurance = Yen("介護保険"),
+                Pension = Yen("厚生年金"),
+                PensionFund = Yen("厚生年金基金"),
+                EmploymentInsurance = Yen("雇用保険"),
+                IncomeTax = Yen("所得税"),
+                YearEndAdjustment = Yen("年調過不足額"),
+                ResidentTax = Yen("住民税"),
+                OtherDeduction = Yen("控除"),
+                AdvancePayment = Yen("速払金"),
+            };
+            // 以下は「印刷用」シートの式と同じ
+            s.TaxablePay = s.BasicPay + s.OvertimePay + s.NightPay + s.NightOvertimePay + s.HolidayPay + s.OtherOvertimePay + s.PaidLeavePay
+                + s.CommuteTaxable + s.LateEarlyDeduction + s.AbsenceDeduction + s.LeavePay + s.LeaveDeduction + s.OtherTaxable;
+            s.NonTaxablePay = s.CommuteNonTaxable + s.OtherNonTaxable;
+            s.GrossPay = s.TaxablePay + s.NonTaxablePay;
+            // 雇用保険対象額＝基本～その他課税（交通費非課税を含み、その他非課税は含まない）
+            s.EmploymentInsuranceBase = s.TaxablePay + s.CommuteNonTaxable;
+            s.SocialInsuranceTotal = s.HealthInsurance + s.CareInsurance + s.Pension + s.PensionFund + s.EmploymentInsurance;
+            s.TaxableAmount = s.TaxablePay - s.SocialInsuranceTotal;
+            s.TotalDeduction = s.SocialInsuranceTotal + s.IncomeTax + s.YearEndAdjustment + s.ResidentTax + s.OtherDeduction;
+            s.NetPay = s.GrossPay - s.TotalDeduction;
+            return s;
+        }
+
+        /// <summary>CSVの合計項目と「印刷用」の式で求めた値が違う項目（取込時の確認用）</summary>
+        public static List<string> Differences(PayrollRecord record, LedgerMonth s)
+        {
+            var v = record.Values;
+            long? Yen(string name) => long.TryParse(v.GetValueOrDefault(name, "").Replace(",", ""), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var x) ? x : null;
+            var result = new List<string>();
+            foreach (var (name, value) in new[] { ("課税支給額", s.TaxablePay), ("総支給額", s.GrossPay), ("社保合計", s.SocialInsuranceTotal), ("総控除額", s.TotalDeduction), ("差引支給額", s.NetPay) })
+            {
+                if (Yen(name) is { } csv && csv != value)
+                {
+                    result.Add($"{name}（CSV {Fmt.Yen(csv)}・計算 {Fmt.Yen(value)}）");
+                }
+            }
+            return result;
         }
     }
 

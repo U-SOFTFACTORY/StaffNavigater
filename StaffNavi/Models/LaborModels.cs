@@ -31,6 +31,8 @@ namespace StaffNavi.Models
         Conditions,
         /// <summary>月別社会保険料一覧CSV</summary>
         Insurance,
+        /// <summary>賃金台帳CSV（スタッフナビゲーターの給与管理｜賃金台帳印刷｜CSV。スタッフ×月の61項目）</summary>
+        Ledger,
     }
 
     public static class DayKindExtensions
@@ -91,16 +93,18 @@ namespace StaffNavi.Models
             ImportKind.Staff => "スタッフ情報",
             ImportKind.Conditions => "入力結果一覧",
             ImportKind.Insurance => "月別社会保険料一覧",
+            ImportKind.Ledger => "賃金台帳",
             _ => "給与計算書",
         };
 
         /// <summary>対象月の後ろに付ける文字（給与計算書・月別社会保険料一覧は支給月）</summary>
-        public static string MonthSuffix(this ImportKind kind) => kind is ImportKind.Payroll or ImportKind.Insurance ? "支給" : "";
+        public static string MonthSuffix(this ImportKind kind) => kind is ImportKind.Payroll or ImportKind.Insurance or ImportKind.Ledger ? "支給" : "";
 
         public static string Pill(this ImportKind kind) => kind switch
         {
             ImportKind.Attendance => "pill-blue",
             ImportKind.Payroll => "pill-green",
+            ImportKind.Ledger => "pill-green",
             ImportKind.Conditions => "pill-purple",
             ImportKind.Insurance => "pill-orange",
             _ => "pill-gray",
@@ -224,7 +228,7 @@ namespace StaffNavi.Models
         public AttendanceValues Values => new(Kind, Start, End, BreakMinutes);
     }
 
-    /// <summary>給与計算書CSVの1行（スタッフナビゲーターの給与計算結果。項目名→値をそのまま保持する）</summary>
+    /// <summary>給与計算書CSVの1行／賃金台帳CSVの1行（スタッフナビゲーターの計算結果。項目名→値をそのまま保持する）</summary>
     public class PayrollRecord
     {
         public int LineNo { get; set; }
@@ -260,8 +264,18 @@ namespace StaffNavi.Models
         public string? TargetMonth { get; set; }
         /// <summary>タイムシートに含まれる受注番号</summary>
         public List<string> OrderNos { get; set; } = [];
+        /// <summary>このファイルに含まれる月（yyyy-MM。賃金台帳：支給月、入力結果一覧：締日の月）。取込状況の表示用</summary>
+        public List<string> Months { get; set; } = [];
         public int RowCount { get; set; }
         public int WarningCount { get; set; }
+    }
+
+    /// <summary>取込状況（種類ごと）。月は yyyy-MM</summary>
+    public record ImportStatus(ImportKind Kind, string MonthLabel, List<string> Months, List<string> Missing,
+        DateTimeOffset? LastImportedAt, string? LastFileName, int? StaffCount)
+    {
+        public string? Latest => Months.Count > 0 ? Months[^1] : null;
+        public bool Imported => LastImportedAt != null;
     }
 
     public class BatchData
@@ -289,6 +303,15 @@ namespace StaffNavi.Models
         public List<string> Notices { get; set; } = [];
         public BatchData Data { get; set; } = new();
 
+        /// <summary>このファイルに含まれる月（yyyy-MM。賃金台帳：支給月、入力結果一覧：締日の月）</summary>
+        [JsonIgnore]
+        public List<string> Months => Kind switch
+        {
+            ImportKind.Ledger => Data.Payroll.Select(r => r.PayDate.ToString("yyyy-MM")).Distinct().Order().ToList(),
+            ImportKind.Conditions => Data.Conditions.Select(c => c.CloseDate.ToString("yyyy-MM")).Distinct().Order().ToList(),
+            _ => TargetMonth == null ? [] : [TargetMonth],
+        };
+
         [JsonIgnore]
         public int ErrorCount => Data.Issues.Count(i => i.Level == ImportIssue.Error);
 
@@ -299,7 +322,7 @@ namespace StaffNavi.Models
         public int RowCount => Kind switch
         {
             ImportKind.Attendance => Data.Records.Count,
-            ImportKind.Payroll => Data.Payroll.Count,
+            ImportKind.Payroll or ImportKind.Ledger => Data.Payroll.Count,
             ImportKind.Conditions => Data.Conditions.Count,
             ImportKind.Insurance => Data.Insurance.Count,
             _ => Data.Staff.Count,

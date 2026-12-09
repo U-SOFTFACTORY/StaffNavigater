@@ -55,10 +55,10 @@ namespace StaffNavi.Pages.Output
                 var year = Year ?? labor.GetYears().FirstOrDefault();
                 Year = year;
                 period = $"{year}年";
-                var book = labor.GetLedgerBook(year, string.IsNullOrEmpty(Emp) ? null : Emp, Source == "payroll" ? LedgerSource.Payroll : LedgerSource.Calculated);
+                var book = labor.GetLedgerBook(year, string.IsNullOrEmpty(Emp) ? null : Emp, LedgerSourceExtensions.Parse(Source, labor.HasSnLedger()));
+                Source = LedgerSourceExtensions.Parse(Source, labor.HasSnLedger()).Key();
                 var workplaces = labor.GetStaffWorkplaces();
-                Ledgers = repo.GetStaff()
-                    .Where(s => book.ContainsKey(s.EmployeeNo))
+                Ledgers = labor.LedgerStaff(book)
                     .Where(s => string.IsNullOrEmpty(Site) || workplaces.GetValueOrDefault(s.EmployeeNo)?.Contains(Site) == true)
                     .OrderBy(s => s.EmployeeNo.PadLeft(8, '0'))
                     .Select(s => (s, book[s.EmployeeNo]))

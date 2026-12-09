@@ -12,6 +12,12 @@
     </div>
 </div>
 
+<div class="panel mb-3">
+    <div class="panel-title"><h2>取込状況</h2></div>
+    <p class="small text-muted mb-2">毎月（または計算し直したいとき）に、入力結果一覧と賃金台帳のCSVを取り込みます。数か月分をまとめて取り込むこともできます。何月分まで取り込んであるかを確認してください。</p>
+    <partial name="_ImportStatus" model="Model.Status" />
+</div>
+
 <div class="row g-3">
     <div class="col-xl-7">
         <div class="panel h-100">
@@ -19,7 +25,7 @@
             <form method="post" asp-page-handler="Upload" enctype="multipart/form-data">
                 <div class="mb-3">
                     <input class="form-control form-control-lg" type="file" name="file" accept=".csv" required />
-                    <div class="form-text">タイムシート／スタッフ全データ／給与計算書／入力結果一覧／月別社会保険料一覧のCSVを、1行目の項目名から自動で判別します。スタッフナビゲーターから出力したままの形式（Shift_JIS）で取り込めます（20MBまで）。</div>
+                    <div class="form-text">タイムシート／スタッフ全データ／給与計算書／賃金台帳／入力結果一覧／月別社会保険料一覧のCSVを、1行目の項目名から自動で判別します。スタッフナビゲーターから出力したままの形式（Shift_JIS）で取り込めます（20MBまで）。</div>
                 </div>
                 <div class="mb-3" style="max-width: 320px">
                     <label class="form-label small">支給月（月別社会保険料一覧のみ）</label>
@@ -36,6 +42,7 @@
                     <ul class="mb-0 mt-1 ps-3">
                         <li><a asp-page-handler="Sample" asp-route-kind="timesheet">@Icons.Svg("download", 14) @DemoSeeder.SampleTimesheetFileName</a>　<span class="text-muted">10月から始まったSSの受注（A勤・B勤）。取り込むと10月の勤務表に追加されます</span></li>
                         <li><a asp-page-handler="Sample" asp-route-kind="payroll">@Icons.Svg("download", 14) @DemoSeeder.SamplePayrollFileName</a>　<span class="text-muted">10月就業分の給与計算書。取り込むと賃金台帳の11月が「試算」から「確定」になります</span></li>
+                        <li><a asp-page-handler="Sample" asp-route-kind="ledger">@Icons.Svg("download", 14) 賃金台帳_サンプル.csv</a>　<span class="text-muted">賃金台帳CSV（61項目・1年分）。取り込むと賃金台帳がこのCSVの値で作成されます</span></li>
                         <li><a asp-page-handler="Sample" asp-route-kind="staff">@Icons.Svg("download", 14) staff 全データ_サンプル.csv</a>　<span class="text-muted">スタッフ全データ（202項目）</span></li>
                         <li><a asp-page-handler="Sample" asp-route-kind="conditions">@Icons.Svg("download", 14) @DemoSeeder.SampleConditionsFileName</a>　<span class="text-muted">10月締めの入力結果一覧（単価・時間の端数処理）。横浜港北セルフSSの受注を含みます</span></li>
                         <li><a asp-page-handler="Sample" asp-route-kind="insurance">@Icons.Svg("download", 14) @DemoSeeder.SampleInsuranceFileName</a>　<span class="text-muted">11月支給分の月別社会保険料一覧（ファイル名から支給月を判別します）</span></li>
@@ -52,11 +59,14 @@
             <p class="small mb-3">受注（SSの勤務帯）ごとに出力したファイルを、何回かに分けて取り込めます。夜勤など日をまたぐ勤務は 32:00 のように表します。</p>
             <h3 class="h6 fw-bold">@Icons.Svg("users", 16, "blue") スタッフ全データ（202項目）</h3>
             <p class="small text-muted mb-3">うち、@string.Join("、", CsvImportService.StaffHeaders) を使用します。</p>
+            <h3 class="h6 fw-bold">@Icons.Svg("ledger", 16, "blue") 賃金台帳（61項目・毎月）</h3>
+            <p class="small text-muted mb-1">給与管理｜賃金台帳印刷で出力対象月とスタッフ（ALL）を選び、CSVボタンで出力したファイル。スタッフ番号、スタッフ氏名、性別、種別、対象年、対象月…総控除額、差引支給額、速払金。</p>
+            <p class="small mb-3">先方の賃金台帳Excel（csvシート＋印刷用シート）と同じ様式で、全員分の賃金台帳を作成します。1年分をまとめて取り込むこともできます。</p>
             <h3 class="h6 fw-bold">@Icons.Svg("ledger", 16, "blue") 給与計算書（76項目・支給月ごと）</h3>
             <p class="small text-muted mb-3">ｽﾀｯﾌ番号、ｽﾀｯﾌ氏名、出勤日数…基本時間…総支給額…差引支給額、支払日、支払方法。賃金台帳の確定値として使用します。</p>
             <h3 class="h6 fw-bold">@Icons.Svg("yen", 16, "blue") 入力結果一覧（受注引当ごとの計算条件）</h3>
             <p class="small text-muted mb-1">給与管理｜入力結果一覧CSV出力。出力レイアウトで @string.Join("、", CsvImportService.ConditionHeaders) を選んで出力します。</p>
-            <p class="small mb-3">スタッフナビゲーターと同じ単価（割増後）・時間の端数処理で賃金を計算します。割増率・計算単位を本システムで二重に設定する必要はありません。</p>
+            <p class="small mb-3">スタッフナビゲーターと同じ単価（割増後）・時間の端数処理で賃金を計算します。割増率・計算単位を本システムで二重に設定する必要はありません。数か月分をまとめて取り込むと、締日の月ごとに分けて登録します。</p>
             <h3 class="h6 fw-bold">@Icons.Svg("shield", 16, "blue") 月別社会保険料一覧（支給月ごと）</h3>
             <p class="small text-muted mb-1">給与管理｜月別社会保険料一覧のCSV（@(CsvImportService.InsuranceHeaders.Length)項目）。</p>
             <p class="small mb-3">スタッフナビゲーターで実際に控除した社会保険料を賃金台帳に使い、本システムのマスタ（料率・等級）で計算した額と照合します。</p>

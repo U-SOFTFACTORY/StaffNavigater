@@ -81,3 +81,17 @@ h1 { font-size: 18px; text-align: center; letter-spacing: .3em; margin: 0 0 10px
   .sheet, .sheet.landscape { width: auto; margin: 8px; min-height: 0; }
   .toolbar-note { display: none; }
 }
+
+/* 賃金台帳：先方Excel「印刷用」シートと同じ配置（游ゴシック Light・罫線なし・まとまりごとに空き行） */
+.xl-ledger { font-family: "游ゴシック Light", "Yu Gothic Light", "游ゴシック", "Yu Gothic", sans-serif; font-size: 7.6px; padding: 7mm 6mm 4mm 8mm; }
+.xl-ledger .xl-title { font-size: 16.5px; padding-left: 37%; line-height: 1.6; margin-bottom: 4px; }
+.xl-ledger .xl-line { line-height: 1.5; }
+.xl-ledger .xl-name { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.xl-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.xl-grid td { padding: 0 3px; line-height: 1.45; border: 0; white-space: nowrap; overflow: hidden; }
+.xl-grid col.xl-label { width: 15%; }
+.xl-grid col.xl-total { width: 7.5%; }
+.xl-grid .num { text-align: right; }
+.xl-grid .center { text-align: center; }
+.xl-grid tr.xl-space td { height: 8px; line-height: 0; padding: 0; }
+.xl-grid .xl-minus { color: #e00; }

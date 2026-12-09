@@ -63,6 +63,11 @@ namespace StaffNavi.Services
                 pending.Kind = ImportKind.Attendance;
                 ParseTimesheet(pending, header, rows);
             }
+            else if (SnLedgerFormat.Matches(header))
+            {
+                pending.Kind = ImportKind.Ledger;
+                ParseLedger(pending, header, rows);
+            }
             else if (header.Contains("総支給額") && header.Contains("差引支給額"))
             {
                 pending.Kind = ImportKind.Payroll;
@@ -75,7 +80,7 @@ namespace StaffNavi.Services
             }
             else
             {
-                AddIssue(pending, 1, ImportIssue.Error, "CSVの形式を判別できません。スタッフナビゲーターから出力したタイムシート／スタッフ全データ／給与計算書／入力結果一覧／月別社会保険料一覧のCSVを選択してください（1行目に項目名が必要です）。");
+                AddIssue(pending, 1, ImportIssue.Error, "CSVの形式を判別できません。スタッフナビゲーターから出力したタイムシート／スタッフ全データ／給与計算書／賃金台帳／入力結果一覧／月別社会保険料一覧のCSVを選択してください（1行目に項目名が必要です）。");
                 return pending;
             }
 
@@ -94,6 +99,33 @@ namespace StaffNavi.Services
                 throw new InvalidOperationException("エラーがあるため取込できません。");
             }
             var now = at ?? Clock.Now;
+            // 入力結果一覧を数か月分まとめて取り込んだ場合は、締日の月ごとに分けて登録する（月ごとの計算条件として扱うため）
+            if (pending.Kind == ImportKind.Conditions)
+            {
+                var months = pending.Data.Conditions.GroupBy(c => c.CloseDate.ToString("yyyy-MM")).OrderBy(g => g.Key).ToList();
+                if (months.Count > 1)
+                {
+                    ImportBatch? last = null;
+                    for (var i = 0; i < months.Count; i++)
+                    {
+                        var data = new BatchData
+                        {
+                            Conditions = months[i].ToList(),
+                            // 要確認の内容は最後の月にまとめて残す
+                            Issues = i == months.Count - 1 ? pending.Data.Issues : [],
+                        };
+                        last = AddBatch(pending, data, months[i].Key, [months[i].Key], months[i].Select(c => c.OrderNo).Distinct().Order().ToList(),
+                            data.Conditions.Count, data.Issues.Count(x => x.Level == ImportIssue.Warning), user, now, $"、{months.Count}か月分のうち{i + 1}か月目");
+                    }
+                    return last!;
+                }
+            }
+            return AddBatch(pending, pending.Data, pending.TargetMonth, pending.Months, pending.OrderNos, pending.RowCount, pending.WarningCount, user, now, "");
+        }
+
+        private ImportBatch AddBatch(PendingImport pending, BatchData data, string? targetMonth, List<string> months, List<string> orderNos,
+            int rowCount, int warningCount, string user, DateTimeOffset now, string note)
+        {
             var batch = new ImportBatch
             {
                 Id = $"B{now:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6]}",
@@ -103,17 +135,19 @@ namespace StaffNavi.Services
                 Encoding = pending.Encoding,
                 ImportedAt = now,
                 ImportedBy = user,
-                TargetMonth = pending.TargetMonth,
-                OrderNos = pending.OrderNos,
-                RowCount = pending.RowCount,
-                WarningCount = pending.WarningCount,
+                TargetMonth = targetMonth,
+                Months = months,
+                OrderNos = orderNos,
+                RowCount = rowCount,
+                WarningCount = warningCount,
             };
-            repo.AddBatch(batch, pending.Data);
+            repo.AddBatch(batch, data);
+            var range = months.Count > 1 ? $"{Fmt.Month(months[0])}～{Fmt.Month(months[^1])}" : batch.TargetMonth == null ? "" : Fmt.Month(batch.TargetMonth);
             var target = batch.TargetMonth == null ? "" : batch.Kind switch
             {
-                ImportKind.Payroll or ImportKind.Insurance => $"支給月：{Fmt.Month(batch.TargetMonth)}、",
-                ImportKind.Conditions => $"締日の月：{Fmt.Month(batch.TargetMonth)}、",
-                _ => $"就業月：{Fmt.Month(batch.TargetMonth)}、受注{batch.OrderNos.Count}件、",
+                ImportKind.Payroll or ImportKind.Insurance or ImportKind.Ledger => $"支給月：{range}、",
+                ImportKind.Conditions => $"締日の月：{range}{note}、",
+                _ => $"就業月：{range}、受注{batch.OrderNos.Count}件、",
             };
             repo.AddLog(user, "CSV取込", $"{batch.Kind.Label()}CSV「{batch.FileName}」を取り込みました（{target}{batch.RowCount}件、警告{batch.WarningCount}件）", now);
             return batch;
@@ -443,6 +477,112 @@ namespace StaffNavi.Services
                     pending.Notices.Add($"{Fmt.Month(months[0])}支給分は {Fmt.DateTime(existing.ImportedAt)} に取込済みです。取込を確定すると、今回のデータを最新として使用します。");
                 }
                 pending.Notices.Add($"{Fmt.Month(months[0])}支給分（対象期間 {PeriodLabel(months[0])}）の賃金台帳として使用します。");
+            }
+            else if (pending.ErrorCount == 0)
+            {
+                AddIssue(pending, 0, ImportIssue.Error, "取込対象の行がありません。");
+            }
+        }
+
+        /// <summary>
+        /// 賃金台帳CSV（スタッフナビゲーターの賃金台帳印刷｜CSV）。1行＝スタッフ×月。
+        /// 毎月の取込を想定するが、1年分（複数月）をまとめて取り込むこともできる。賞与の行は賃金台帳（給与）の対象外。
+        /// </summary>
+        private void ParseLedger(PendingImport pending, List<string> header, List<string[]> rows)
+        {
+            var index = MapHeader(pending, header, SnLedgerFormat.Required);
+            if (index == null)
+            {
+                return;
+            }
+            var staff = repo.GetStaff().Select(s => s.EmployeeNo).ToHashSet();
+            var seen = new HashSet<(string, string)>();
+            var bonus = 0;
+            for (var i = 1; i < rows.Count; i++)
+            {
+                var line = i + 1;
+                var row = rows[i];
+                if (row.All(string.IsNullOrWhiteSpace))
+                {
+                    continue;
+                }
+                var values = new Dictionary<string, string>();
+                for (var c = 0; c < header.Count; c++)
+                {
+                    if (header[c] != "")
+                    {
+                        values[header[c]] = Cell(row, c);
+                    }
+                }
+                if (values["種別"] == "賞与")
+                {
+                    bonus++;
+                    continue;
+                }
+                var record = new PayrollRecord
+                {
+                    LineNo = line,
+                    EmployeeNo = TrimNo(values["スタッフ番号"]),
+                    Name = values["スタッフ氏名"],
+                    Values = values,
+                };
+                var errors = new List<string>();
+                // 同じ月に複数の給与データがあると、支払日の末尾に「*」が付く（マニュアル8.3）
+                var payText = values["支払日"].TrimEnd('*');
+                if (DateOnly.TryParseExact(payText, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var payDate))
+                {
+                    record.PayDate = payDate;
+                }
+                else
+                {
+                    errors.Add($"支払日「{values["支払日"]}」の形式が正しくありません。");
+                }
+                if (record.EmployeeNo == "")
+                {
+                    errors.Add("スタッフ番号が未入力です。");
+                }
+                foreach (var error in errors)
+                {
+                    AddIssue(pending, line, ImportIssue.Error, error, record.EmployeeNo);
+                }
+                if (errors.Count > 0)
+                {
+                    continue;
+                }
+                if (!seen.Add((record.EmployeeNo, payDate.ToString("yyyy-MM"))))
+                {
+                    AddIssue(pending, line, ImportIssue.Warning, $"{Fmt.Month(payDate.ToString("yyyy-MM"))}支給の給与データが複数あります（賃金台帳では合算して表示します）", record.EmployeeNo);
+                }
+                if (staff.Count > 0 && !staff.Contains(record.EmployeeNo))
+                {
+                    AddIssue(pending, line, ImportIssue.Warning, "スタッフ情報に存在しないスタッフです（賃金台帳のｽﾀｯﾌ区分などは空欄になります）", record.EmployeeNo);
+                }
+                var ledger = SnLedgerFormat.ToLedger(record, null, pending.FileName);
+                var diffs = SnLedgerFormat.Differences(record, ledger);
+                if (diffs.Count > 0)
+                {
+                    AddIssue(pending, line, ImportIssue.Warning, $"CSVの合計と、賃金台帳（印刷用）の計算が一致しません：{string.Join("、", diffs)}", record.EmployeeNo);
+                }
+                pending.Data.Payroll.Add(record);
+            }
+
+            var months = pending.Data.Payroll.Select(r => r.PayDate.ToString("yyyy-MM")).Distinct().Order().ToList();
+            if (bonus > 0)
+            {
+                pending.Notices.Add($"賞与の行（{bonus}件）は、賃金台帳（給与）の対象外のため取り込みません。");
+            }
+            if (months.Count > 0)
+            {
+                pending.TargetMonth = months[^1];
+                var staffCount = pending.Data.Payroll.Select(r => r.EmployeeNo).Distinct().Count();
+                pending.Notices.Add(months.Count == 1
+                    ? $"{Fmt.Month(months[0])}支給分（{staffCount}名）の賃金台帳として使用します。"
+                    : $"{Fmt.Month(months[0])}～{Fmt.Month(months[^1])}支給分（{months.Count}か月・{staffCount}名）の賃金台帳として使用します。");
+                var imported = repo.GetBatches().Where(b => b.Kind == ImportKind.Ledger).OrderByDescending(b => b.ImportedAt).FirstOrDefault();
+                if (imported != null)
+                {
+                    pending.Notices.Add($"取込済みの賃金台帳CSVと同じ月・同じスタッフのデータは、今回のデータで置き換えます（前回の取込：{Fmt.DateTime(imported.ImportedAt)}）。");
+                }
             }
             else if (pending.ErrorCount == 0)
             {

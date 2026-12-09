@@ -373,3 +373,12 @@ textarea.sn-in { height: auto; }
 .mst-who.client { color: #b42318; }
 .mst-table td, .mst-table th { font-size: .82rem; vertical-align: top; }
 .mst-filter .btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+/* エリア設定（支部9エリアでの計算。2026/12/09） */
+.area-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.area-card { border: 1px solid var(--border, #e3e7ee); border-radius: 8px; padding: 8px 10px; }
+.area-card .pill { display: inline-block; margin-top: 4px; }
+.row-area td { background: #f7f2fd; }
+.area-summary { border: 1px solid #e2d6f5; background: #faf7fe; border-radius: 8px; padding: 8px 10px; }
+.area-summary .pill { display: inline-block; }
+.sn-area { color: #6b3fb8; white-space: nowrap; }

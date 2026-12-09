@@ -73,6 +73,10 @@ namespace StaffNavi.Pages.Import
             {
                 return RedirectToPage("/Masters/Index", new { tab = "check", month = batch.TargetMonth });
             }
+            if (batch.Kind == ImportKind.Ledger)
+            {
+                return RedirectToPage("/Ledger/Index", new { year = int.Parse(batch.TargetMonth![..4]), source = "ledger" });
+            }
             if (batch.Kind == ImportKind.Payroll)
             {
                 return RedirectToPage("/Ledger/Index", new { year = int.Parse(batch.TargetMonth![..4]) });

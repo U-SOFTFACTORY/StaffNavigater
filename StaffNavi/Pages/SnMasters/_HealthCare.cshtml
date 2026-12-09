@@ -8,7 +8,10 @@
     var rates = all.FirstOrDefault(r => r.FiscalYear == year) ?? all[0];
     var pref = Context.Request.Query["pref"].ToString();
     if (!rates.HealthRates.ContainsKey(pref)) { pref = Repo.GetSettings().DefaultInsurancePrefecture; }
-    decimal Rate(string p) => rates.HealthRates.GetValueOrDefault(p) + (care ? rates.CareRate : 0);
+    // エリア設定（例：宮崎県 → 鹿児島エリア）があれば、エリアの都道府県の料率で計算する
+    var areaMap = Repo.GetAreaMap();
+    decimal Rate(string p) => rates.HealthRates.GetValueOrDefault(MasterSet.CalcPrefecture(areaMap, p)!) + (care ? rates.CareRate : 0);
+    string? AreaName(string p) => MasterSet.CalcPrefecture(areaMap, p) != p ? MasterSet.AreaFor(areaMap, p)?.Name : null;
     var rate = Rate(pref);
     var half = rate / 2;
     var title = care ? "介護保険マスタ" : "健康保険マスタ";
@@ -33,15 +36,15 @@
     </div>
     <div class="sn-body">
         <div class="sn-cols">
-            <div class="sn-left" style="width: 190px">
+            <div class="sn-left" style="width: 250px">
                 <div>料率一覧</div>
                 <div class="sn-scroll" style="height: 520px">
                     <table class="sn-grid sn-list">
-                        <thead><tr><th>名称</th><th>料率</th></tr></thead>
+                        <thead><tr><th>名称</th><th>料率</th><th>エリア</th></tr></thead>
                         <tbody>
                             @foreach (var p in MasterData.PrefectureNames)
                             {
-                                <tr class="@(p == pref ? "sel" : "")"><td><a href="?year=@rates.FiscalYear&pref=@Uri.EscapeDataString(p)">@Short(p)</a></td><td class="num">@((Rate(p) * 100).ToString("0.00"))%</td></tr>
+                                <tr class="@(p == pref ? "sel" : "")"><td><a href="?year=@rates.FiscalYear&pref=@Uri.EscapeDataString(p)">@Short(p)</a></td><td class="num">@((Rate(p) * 100).ToString("0.00"))%</td><td class="sn-area">@AreaName(p)</td></tr>
                             }
                         </tbody>
                     </table>
@@ -50,6 +53,7 @@
             <div class="sn-right">
                 <div class="sn-row mb-2">
                     名称:<input class="sn-in w8" value="@Short(pref)" />
+                    @if (AreaName(pref) is { } an) { <span class="pill pill-purple ms-1">@an エリアの料率</span> }
                     <fieldset class="sn-group sn-calc mb-0 ms-2" style="display: inline-block">
                         <legend>料率</legend>
                         被保険者:<input class="sn-in w5 num" value="@((half * 100).ToString("0.0000"))%" /> 事業主:<input class="sn-in w5 num" value="@((half * 100).ToString("0.0000"))%" />

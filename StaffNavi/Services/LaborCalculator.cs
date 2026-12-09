@@ -174,14 +174,15 @@ namespace StaffNavi.Services
             ledger.EmploymentInsuranceBase = ledger.GrossPay;
             var rates = view.Masters.RatesFor(view.PayDate);
             var prefecture = staff.InsurancePrefecture != "" ? staff.InsurancePrefecture : settings.DefaultInsurancePrefecture;
-            ledger.InsurancePrefecture = prefecture;
+            // エリア設定があれば「宮崎県（鹿児島エリア）」のように表示し、料率はエリアの都道府県のものを使う
+            ledger.InsurancePrefecture = view.Masters.Label(prefecture);
             ledger.InsuranceYear = rates?.FiscalYear;
             if (rates != null)
             {
                 if (staff.HealthInsured)
                 {
                     decimal standard = StandardRemuneration.Health(staff.HealthGrade);
-                    ledger.HealthInsurance = WageCalculator.InsuranceRound(standard * rates.HealthRates.GetValueOrDefault(prefecture) / 2);
+                    ledger.HealthInsurance = WageCalculator.InsuranceRound(standard * rates.HealthRates.GetValueOrDefault(view.Masters.CalcPrefecture(prefecture)!) / 2);
                     ledger.CareInsurance = staff.CareInsured ? WageCalculator.InsuranceRound(standard * rates.CareRate / 2) : 0;
                     ledger.ChildSupport = WageCalculator.InsuranceRound(standard * rates.ChildSupportRate / 2);
                 }

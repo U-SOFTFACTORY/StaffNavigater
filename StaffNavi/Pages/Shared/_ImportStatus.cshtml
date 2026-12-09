@@ -1,0 +1,62 @@
+@model List<StaffNavi.Models.ImportStatus>
+@* 取込状況：種類ごとに、何月分まで取り込んであるか（数か月分まとめて取り込んだときの確認用） *@
+@{
+    string Range(StaffNavi.Models.ImportStatus s) => s.Months.Count switch
+    {
+        0 => "",
+        1 => Fmt.Month(s.Months[0]),
+        _ => $"{Fmt.Month(s.Months[0])}～{Fmt.Month(s.Months[^1])}（{s.Months.Count}か月）",
+    };
+}
+<div class="table-wrap">
+    <table class="table table-app import-status mb-0">
+        <thead>
+            <tr><th>種類</th><th>最新</th><th>取込済みの範囲</th><th>抜けている月</th><th>最終取込</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var s in Model)
+            {
+                <tr>
+                    <td><span class="pill @s.Kind.Pill()">@s.Kind.Label()</span></td>
+                    <td class="fw-bold">
+                        @if (!s.Imported)
+                        {
+                            <span class="text-danger">未取込</span>
+                        }
+                        else if (s.Kind == StaffNavi.Models.ImportKind.Staff)
+                        {
+                            @($"{s.StaffCount:N0}名")
+                        }
+                        else if (s.Latest != null)
+                        {
+                            @($"{Fmt.Month(s.Latest)}{s.Kind.MonthSuffix()}")<span class="small text-muted fw-normal">まで</span>
+                        }
+                    </td>
+                    <td class="small">
+                        @Range(s)
+                        @if (s.MonthLabel != "" && s.Months.Count > 0)
+                        {
+                            <span class="text-muted">（@s.MonthLabel）</span>
+                        }
+                    </td>
+                    <td class="small">
+                        @if (s.Missing.Count > 0)
+                        {
+                            <span class="text-warning fw-bold">@string.Join("・", s.Missing.Select(Fmt.Month))</span>
+                        }
+                        else if (s.Months.Count > 1)
+                        {
+                            <span class="text-muted">なし</span>
+                        }
+                    </td>
+                    <td class="small text-muted">
+                        @if (s.LastImportedAt != null)
+                        {
+                            @Fmt.DateTime(s.LastImportedAt.Value)<br />@s.LastFileName
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

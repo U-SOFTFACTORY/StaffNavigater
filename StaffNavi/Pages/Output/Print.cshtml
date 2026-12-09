@@ -182,77 +182,65 @@ else
         var marked = Model.Mark && filled.Any(x => x.CorrectionCount > 0);
         var estimated = filled.Any(x => x.IsEstimate);
         var previousGroup = 0;
-        <section class="sheet landscape ledger">
-            <div class="ledger-title">
-                <span></span>
-                <h1>賃金台帳</h1>
-                <span class="ledger-stamp">@Model.PrintedAt.ToString("yy/MM/dd HH:mm")　PAGE: @pageNo</span>
-            </div>
-            <table class="ledger-head">
-                <tr>
-                    <td>スタッフ№：@staff.EmployeeNo</td>
-                    <td>性別：@staff.Gender</td>
-                    <td>税区分：@staff.TaxCategory</td>
-                    <td>入社日：@staff.HireDate?.ToString("yyyy/MM/dd")</td>
-                    <td>ｽﾀｯﾌ区分：@staff.Category</td>
-                    <td class="right"></td>
-                </tr>
-                <tr>
-                    <td>スタッフ名：@staff.Name</td>
-                    <td colspan="2">生年月日：@(staff.BirthDate?.ToString("yyyy/MM/dd") ?? "")</td>
-                    <td>退社日：@staff.RetireDate?.ToString("yyyy/MM/dd")</td>
-                    <td></td>
-                    <td class="right">@s.CompanyName</td>
-                </tr>
-            </table>
-            <table class="grid ledger-grid">
-                <thead>
+        @* 先方の賃金台帳Excel「印刷用」シートと同じ配置（罫線なし・項目のまとまりごとに空き行、A4横） *@
+        <section class="sheet landscape ledger xl-ledger">
+            <div class="xl-title">賃金台帳</div>
+            <div class="xl-line">スタッフ№：@staff.EmployeeNo</div>
+            <div class="xl-line xl-name"><span>スタッフ名：@staff.Name</span><span>@s.CompanyName</span></div>
+            <table class="xl-grid">
+                <colgroup><col class="xl-label" />@for (var m = 0; m < 12; m++) { <col /> }<col class="xl-total" /></colgroup>
+                <tbody>
                     <tr>
-                        <th class="label">@(Model.Year)年1月～@(Model.Year)年12月給与</th>
+                        <td>@(Model.Year)年1月～@(Model.Year)年12月給与</td>
                         @for (var m = 1; m <= 12; m++)
                         {
                             var c = columns[m - 1];
-                            <th>@(m)月@(c?.IsEstimate == true && Model.Source == "payroll" ? "(計算)" : "")@(Model.Mark && c?.AdjustmentCount > 0 ? "◆" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</th>
+                            <td class="center">@(m)月@(c?.IsEstimate == true && Model.Source != "calc" ? "(計算)" : "")@(Model.Mark && c?.AdjustmentCount > 0 ? "◆" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</td>
                         }
-                        <th>合計</th>
+                        <td class="center">合計</td>
                     </tr>
                     <tr>
-                        <th class="label">支給日<br />対象期間</th>
+                        <td>支給日</td>
                         @foreach (var c in columns)
                         {
-                            <td class="center">
-                                @if (c != null)
-                                {
-                                    @c.PayDate.ToString("M/d")<br />@($"{c.PeriodStart:M/d}～{c.PeriodEnd:M/d}")
-                                }
-                            </td>
+                            <td class="center">@(c?.PayDate.ToString("M/d"))</td>
                         }
                         <td></td>
                     </tr>
-                </thead>
-                <tbody>
-                    @foreach (var item in StaffNavigatorFormat.LedgerItems)
+                    <tr>
+                        <td>対象期間</td>
+                        @foreach (var c in columns)
+                        {
+                            <td class="center">@(c != null ? $"{c.PeriodStart:M/d}～{c.PeriodEnd:M/d}" : "")</td>
+                        }
+                        <td></td>
+                    </tr>
+                    @foreach (var item in StaffNavigatorFormat.ItemsFor(filled))
                     {
-                        var cls = (item.Group != previousGroup && previousGroup != 0 ? "group-start " : "") + (item.Strong ? "strong" : "");
+                        if (item.Group != previousGroup)
+                        {
+                            <tr class="xl-space"><td colspan="14"></td></tr>
+                        }
                         previousGroup = item.Group;
-                        <tr class="@cls">
-                            <th>@item.Label</th>
+                        <tr>
+                            <td>@item.Label</td>
                             @foreach (var c in columns)
                             {
-                                <td class="num">@(c != null ? StaffNavigatorFormat.FormatValue(item, c) : "")</td>
+                                var v = c != null ? item.Value(c) : 0;
+                                <td class="num @(item.Kind == LedgerValueKind.Yen && v < 0 ? "xl-minus" : "")">@(c != null ? StaffNavigatorFormat.FormatValue(item, c) : "")</td>
                             }
                             <td class="num">@(filled.Count > 0 ? StaffNavigatorFormat.Total(item, filled) : "")</td>
                         </tr>
                     }
                 </tbody>
             </table>
-            @if (estimated && Model.Source != "payroll")
+            @if (estimated && Model.Source == "calc")
             {
                 <div class="notes">本システムで計算した賃金台帳です（勤務表の補正・賃金の修正を反映。社会保険料はマスタの年度別・都道府県別の料率）。</div>
             }
             else if (estimated)
             {
-                <div class="notes">(計算) の月は給与計算書が未取込のため、本システムで計算した値です。</div>
+                <div class="notes">(計算) の月は@(Model.Source == "ledger" ? "賃金台帳CSV" : "給与計算書")が未取込のため、本システムで計算した値です。</div>
             }
             @if (Model.Mark && filled.Any(x => x.AdjustmentCount > 0))
             {
@@ -262,10 +250,6 @@ else
             {
                 <div class="notes">※ 勤務表の補正を反映した月です。補正前の内容・理由・補正者は補正履歴に記録されています。</div>
             }
-            <div class="foot">
-                <span>@printed</span>
-                <span>取込元：@string.Join("、", filled.Select(c => c.Source).Distinct())</span>
-            </div>
         </section>
     }
 }

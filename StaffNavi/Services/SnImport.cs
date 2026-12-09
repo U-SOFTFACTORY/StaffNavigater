@@ -69,7 +69,8 @@ namespace StaffNavi.Services
             var staff = repo.GetStaff().Select(s => s.EmployeeNo).ToHashSet();
             var orders = repo.GetOrders().Select(o => o.OrderNo).ToHashSet();
             var unknownOrders = new HashSet<string>();
-            var seen = new Dictionary<(string, string), PayCondition>();
+            // 同じスタッフ・受注・締日の行は後の行を使う（数か月分のファイルでは月が違えば別の条件）
+            var seen = new Dictionary<(string, string, DateOnly), PayCondition>();
 
             for (var i = 1; i < rows.Count; i++)
             {
@@ -180,19 +181,28 @@ namespace StaffNavi.Services
                 {
                     AddIssue(pending, line, ImportIssue.Warning, "単価－基本が空欄のため、基本の単価は受注一覧の支払単価を使います。", condition.EmployeeNo);
                 }
-                if (seen.TryGetValue(condition.Key, out var previous))
+                if (seen.TryGetValue((condition.EmployeeNo, condition.OrderNo, condition.CloseDate), out var previous))
                 {
                     AddIssue(pending, line, ImportIssue.Warning, $"同じスタッフ・受注の行が複数あります（{previous.LineNo}行目）。後の行の条件を使います。", condition.EmployeeNo);
                     pending.Data.Conditions.Remove(previous);
                 }
-                seen[condition.Key] = condition;
+                seen[(condition.EmployeeNo, condition.OrderNo, condition.CloseDate)] = condition;
                 pending.Data.Conditions.Add(condition);
             }
 
             var months = pending.Data.Conditions.Select(c => c.CloseDate.ToString("yyyy-MM")).Distinct().ToList();
             if (months.Count > 1)
             {
-                AddIssue(pending, 0, ImportIssue.Error, $"複数の締日のデータが含まれています（{string.Join("、", months.Select(Fmt.Month))}）。1ファイル1か月分（給与締日ごと）で出力してください。");
+                // 数か月分をまとめて取り込む場合。確定時に締日の月ごとに分けて登録する
+                months = months.Order().ToList();
+                pending.TargetMonth = months[^1];
+                pending.OrderNos = pending.Data.Conditions.Select(c => c.OrderNo).Distinct().Order().ToList();
+                var already = months.Where(m => repo.GetBatches().Any(b => b.Kind == ImportKind.Conditions && b.TargetMonth == m)).ToList();
+                if (already.Count > 0)
+                {
+                    pending.Notices.Add($"{string.Join("・", already.Select(Fmt.Month))}締めの入力結果一覧は取込済みです。取込を確定すると、同じスタッフ・受注の条件は今回のデータを使います。");
+                }
+                pending.Notices.Add($"{Fmt.Month(months[0])}～{Fmt.Month(months[^1])}締め（{months.Count}か月分）の入力結果一覧です。取込を確定すると、締日の月ごとに分けて登録し、各月の賃金をこの単価・端数処理で計算します。");
             }
             else if (months.Count == 1)
             {

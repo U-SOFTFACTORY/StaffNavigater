@@ -16,6 +16,7 @@ namespace StaffNavi.Services
         private const string AdvanceSettingsFile = "advance-settings.json";
         private const string MinimumWagesFile = "master-minimum-wages.json";
         private const string InsuranceRatesFile = "master-insurance-rates.json";
+        private const string AreaMapFile = "master-areas.json";
         private const string WageAdjustmentsFile = "wage-adjustments.json";
 
         /// <summary>保存データの形式のバージョン（形式を変えたら上げる。古い形式のデータは起動時に作り直す）</summary>
@@ -115,6 +116,11 @@ namespace StaffNavi.Services
         public List<InsuranceRates> GetInsuranceRates() => store.Read(InsuranceRatesFile, MasterData.CreateInsuranceRates);
 
         public void SaveInsuranceRates(List<InsuranceRates> list) => store.Write(InsuranceRatesFile, list);
+
+        /// <summary>エリア設定（都道府県 → エリア名）</summary>
+        public Dictionary<string, string> GetAreaMap() => store.Read(AreaMapFile, MasterData.CreateAreaMap);
+
+        public void SaveAreaMap(Dictionary<string, string> map) => store.Write(AreaMapFile, map);
 
         public List<WageAdjustment> GetWageAdjustments() => store.Read(WageAdjustmentsFile, () => new List<WageAdjustment>());
 

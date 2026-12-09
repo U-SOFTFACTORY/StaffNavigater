@@ -51,18 +51,20 @@ namespace StaffNavi.Pages.Output
         {
             var target = year ?? labor.GetYears().FirstOrDefault();
             var workplaces = labor.GetStaffWorkplaces();
-            var ledgerSource = source == "payroll" ? LedgerSource.Payroll : LedgerSource.Calculated;
+            var ledgerSource = LedgerSourceExtensions.Parse(source, labor.HasSnLedger());
             var book = labor.GetLedgerBook(target, source: ledgerSource)
                 .Where(x => string.IsNullOrEmpty(site) || workplaces.GetValueOrDefault(x.Key)?.Contains(site) == true)
                 .OrderBy(x => x.Key.PadLeft(8, '0'))
                 .ToList();
-            var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders };
-            rows.AddRange(book.SelectMany(x => x.Value.Where(c => c != null)).Select(c => StaffNavigatorFormat.LedgerCsvRow(c!)));
+            var all = book.SelectMany(x => x.Value.Where(c => c != null)).Select(c => c!).ToList();
+            var child = StaffNavigatorFormat.HasChildSupport(all);
+            var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.CsvHeadersFor(all) };
+            rows.AddRange(all.Select(c => StaffNavigatorFormat.CsvRowFor(c, child)));
             var siteLabel = string.IsNullOrEmpty(site) ? "全就業先" : site;
-            var sourceLabel = ledgerSource == LedgerSource.Payroll ? "給与計算書" : "本システムの計算";
+            var sourceLabel = ledgerSource.Label();
             if (ExcelExport.ParseFormat(format) == ExportFormat.Excel)
             {
-                var staff = repo.GetStaff().ToDictionary(s => s.EmployeeNo);
+                var staff = labor.LedgerStaff(book.ToDictionary(x => x.Key, x => x.Value)).ToDictionary(s => s.EmployeeNo);
                 var settings = repo.GetSettings();
                 using var workbook = new ClosedXML.Excel.XLWorkbook();
                 ExcelExport.AddTable(workbook, "一覧", rows, $"賃金台帳 {target}年（{siteLabel}・{sourceLabel}）");

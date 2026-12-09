@@ -20,7 +20,11 @@
             <div class="stat-chips">
                 <div class="stat-chip"><span class="label">ファイル名</span><span class="value">@p.FileName</span></div>
                 <div class="stat-chip"><span class="label">種類</span><span class="value">@(p.Kind?.Label() ?? "判別不可")</span></div>
-                @if (p.TargetMonth != null)
+                @if (p.Months is { Count: > 1 } months)
+                {
+                    <div class="stat-chip"><span class="label">対象月</span><span class="value">@Fmt.Month(months[0])～@Fmt.Month(months[^1])@(p.Kind?.MonthSuffix())（@(months.Count)か月）</span></div>
+                }
+                else if (p.TargetMonth != null)
                 {
                     <div class="stat-chip"><span class="label">対象月</span><span class="value">@Fmt.Month(p.TargetMonth)@(p.Kind?.MonthSuffix())</span></div>
                 }

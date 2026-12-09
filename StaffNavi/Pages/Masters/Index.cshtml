@@ -1,10 +1,14 @@
 @page
 @model StaffNavi.Pages.Masters.IndexModel
+@inject LaborRepository Repo
 @{
     ViewData["Title"] = "マスタ";
     ViewData["Nav"] = "masters";
     var today = DateOnly.FromDateTime(Clock.Now.DateTime);
     string Pct(decimal rate) => (rate * 100).ToString("0.###");
+    // エリア設定（例：宮崎県 → 鹿児島エリア）。設定のある都道府県は、エリアの都道府県の値で計算する
+    var areaMap = Repo.GetAreaMap();
+    (string Name, string Prefecture)? Area(string p) => MasterSet.CalcPrefecture(areaMap, p) != p ? MasterSet.AreaFor(areaMap, p) : null;
     (string Key, string Label, string Icon)[] tabs = [("minwage", "最低賃金（都道府県別）", "coin"), ("insurance", "社会保険料率", "shield"), ("grades", "標準報酬月額", "ledger")];
 }
 
@@ -19,6 +23,7 @@
         <li class="nav-item"><a class="nav-link @(Model.Tab == t.Key ? "active" : "")" asp-route-tab="@t.Key">@Icons.Svg(t.Icon, 16) @t.Label</a></li>
     }
 </ul>
+<div class="mb-3"><partial name="_AreaSummary" model="@("")" /></div>
 
 @if (Model.Tab == "conditions")
 {
@@ -59,7 +64,7 @@ else if (Model.Tab == "minwage")
             <input type="hidden" name="year" value="@Model.Year" />
             <div class="table-wrap" style="max-height: 640px">
                 <table class="table table-app table-sm master-table">
-                    <thead><tr><th>都道府県</th><th>地方区分</th><th class="num">時間額（円）</th><th>発効年月日</th><th class="num">前年度</th><th class="num">引上額</th><th>状態（本日時点）</th></tr></thead>
+                    <thead><tr><th>都道府県</th><th>地方区分</th><th>エリア</th><th class="num">時間額（円）</th><th>発効年月日</th><th class="num">前年度</th><th class="num">引上額</th><th>状態（本日時点）</th></tr></thead>
                     <tbody>
                         @foreach (var w in Model.Wages)
                         {
@@ -69,6 +74,7 @@ else if (Model.Tab == "minwage")
                             <tr class="@(used ? "row-used" : "")">
                                 <td class="fw-bold text-nowrap">@w.Prefecture @if (used) { <span class="pill pill-blue">就業先あり</span> }</td>
                                 <td class="small text-muted">@region</td>
+                                <td class="small text-nowrap">@if (Area(w.Prefecture) is { } a) { <span class="pill pill-purple" title="計算は@(a.Prefecture)の金額で行います">@a.Name（@(a.Prefecture)の額で計算）</span> }</td>
                                 <td class="num"><input class="form-control form-control-sm text-end" type="number" name="amount[@w.Prefecture]" value="@(w.Amount > 0 ? w.Amount : "")" min="500" max="5000" style="width: 100px; margin-left: auto" /></td>
                                 <td><input class="form-control form-control-sm" type="date" name="date[@w.Prefecture]" value="@(w.EffectiveDate != default ? w.EffectiveDate.ToString("yyyy-MM-dd") : "")" style="width: 150px" /></td>
                                 <td class="num text-muted">@(prev != null ? Fmt.Yen(prev.Amount) : "")</td>
@@ -161,7 +167,7 @@ else if (Model.Tab == "insurance" && Model.Rates != null)
             </div>
             <div class="table-wrap" style="max-height: 560px">
                 <table class="table table-app table-sm master-table">
-                    <thead><tr><th>都道府県</th><th class="num">健康保険料率（労使合計）</th><th class="num">本人負担</th><th class="num">前年度</th><th class="num">増減</th><th>使用状況</th></tr></thead>
+                    <thead><tr><th>都道府県</th><th>エリア</th><th class="num">健康保険料率（労使合計）</th><th class="num">本人負担</th><th class="num">前年度</th><th class="num">増減</th><th>使用状況</th></tr></thead>
                     <tbody>
                         @foreach (var pref in MasterData.PrefectureNames)
                         {
@@ -170,6 +176,7 @@ else if (Model.Tab == "insurance" && Model.Rates != null)
                             var used = Model.InsurancePrefectures.Contains(pref);
                             <tr class="@(used ? "row-used" : "")">
                                 <td class="fw-bold">@pref</td>
+                                <td class="small text-nowrap">@if (Area(pref) is { } a) { <span class="pill pill-purple">@a.Name（@(a.Prefecture)の料率で計算）</span> }</td>
                                 <td class="num"><div class="input-group input-group-sm" style="width: 130px; margin-left: auto"><input class="form-control text-end" type="number" step="0.01" name="health[@pref]" value="@Pct(rate)" /><span class="input-group-text">%</span></div></td>
                                 <td class="num text-muted">@((rate * 50).ToString("0.000"))%</td>
                                 <td class="num text-muted">@(prevRate != null ? Pct(prevRate.Value) + "%" : "")</td>

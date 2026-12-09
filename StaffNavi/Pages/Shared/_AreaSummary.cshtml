@@ -1,0 +1,31 @@
+@inject LaborRepository Repo
+@{
+    // 各マスタ画面に「どの都道府県がどのエリアで計算されるか」を表示する（設定はエリア設定マスタ）
+    // model：説明の1行（例：「料率は全国一律のため、エリアで金額は変わりません。」）。null なら出さない
+    var note = Model as string;
+    var map = Repo.GetAreaMap();
+    var items = MasterData.PrefectureNames
+        .Select(p => (Pref: p, Area: MasterSet.AreaFor(map, p)))
+        .Where(x => x.Area != null && x.Area.Value.Prefecture != x.Pref)
+        .ToList();
+}
+<div class="area-summary small">
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="fw-bold">@Icons.Svg("building", 14) エリア設定</span>
+        <a href="/SnMasters/Area">設定を開く</a>
+    </div>
+    @if (items.Count == 0)
+    {
+        <div class="text-muted">エリアの読み替えはありません（すべて都道府県の値で計算）。</div>
+    }
+    else
+    {
+        <div>
+            @foreach (var x in items)
+            {
+                <span class="pill pill-purple me-1 mb-1">@x.Pref → @x.Area!.Value.Name（@x.Area.Value.Prefecture）</span>
+            }
+        </div>
+        <div class="text-muted mt-1">上の都道府県は、エリアの都道府県の値で計算します。@note</div>
+    }
+</div>

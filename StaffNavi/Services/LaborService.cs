@@ -93,6 +93,34 @@ namespace StaffNavi.Services
         Calculated,
         /// <summary>スタッフナビゲーターの給与計算書CSV</summary>
         Payroll,
+        /// <summary>スタッフナビゲーターの賃金台帳CSV（先方Excelの「csv」シートと同じデータ）</summary>
+        SnLedger,
+    }
+
+    public static class LedgerSourceExtensions
+    {
+        /// <summary>画面のパラメータ（calc／payroll／ledger）から作成元を求める。未指定なら、賃金台帳CSVを取り込んでいれば賃金台帳CSV、なければ本システムの計算</summary>
+        public static LedgerSource Parse(string? value, bool hasSnLedger) => value switch
+        {
+            "calc" => LedgerSource.Calculated,
+            "payroll" => LedgerSource.Payroll,
+            "ledger" => LedgerSource.SnLedger,
+            _ => hasSnLedger ? LedgerSource.SnLedger : LedgerSource.Calculated,
+        };
+
+        public static string Key(this LedgerSource source) => source switch
+        {
+            LedgerSource.Payroll => "payroll",
+            LedgerSource.SnLedger => "ledger",
+            _ => "calc",
+        };
+
+        public static string Label(this LedgerSource source) => source switch
+        {
+            LedgerSource.Payroll => "給与計算書",
+            LedgerSource.SnLedger => "賃金台帳CSV",
+            _ => "本システムの計算",
+        };
     }
 
     /// <summary>
@@ -136,6 +164,10 @@ namespace StaffNavi.Services
             foreach (var g in repo.GetBatches().Where(b => b.Kind == ImportKind.Payroll).GroupBy(b => b.TargetMonth))
             {
                 ids.Add(g.OrderByDescending(b => b.ImportedAt).First().Id);
+            }
+            foreach (var b in repo.GetBatches().Where(b => b.Kind == ImportKind.Ledger))
+            {
+                ids.Add(b.Id);
             }
             foreach (var g in repo.GetBatches().Where(b => b.Kind == ImportKind.Insurance).GroupBy(b => b.TargetMonth))
             {
@@ -348,7 +380,7 @@ namespace StaffNavi.Services
                 foreach (var line in staffMonth.Wages.Lines.Where(l => l.BelowMinimum))
                 {
                     var min = line.MinimumWage!;
-                    staffMonth.MonthWarnings.Add($"{line.Sheet.Order.Name}：単価 {Fmt.Yen(line.HourlyWage)}円が{min.Prefecture}の最低賃金 {Fmt.Yen(min.Amount)}円（{min.EffectiveDate:yyyy/MM/dd}発効）を下回っています");
+                    staffMonth.MonthWarnings.Add($"{line.Sheet.Order.Name}：単価 {Fmt.Yen(line.HourlyWage)}円が{view.Masters.Label(line.Prefecture)}の最低賃金 {Fmt.Yen(min.Amount)}円（{min.EffectiveDate:yyyy/MM/dd}発効）を下回っています");
                 }
             }
             var staff = staffMonth.Staff;
@@ -481,9 +513,144 @@ namespace StaffNavi.Services
         {
             var settings = repo.GetSettings();
             var years = repo.GetBatches().Where(b => b.Kind == ImportKind.Payroll && b.TargetMonth != null).Select(b => int.Parse(b.TargetMonth![..4]))
-                .Concat(GetMonths().Select(m => PayDateFor(DateOnly.ParseExact(m + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), settings).Year));
+                .Concat(GetMonths().Select(m => PayDateFor(DateOnly.ParseExact(m + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), settings).Year))
+                .Concat(SnLedgerBatches().SelectMany(b => SnLedgerOf(b).Keys).Select(k => k.Month.Year));
             return years.Distinct().OrderDescending().ToList();
         }
+
+        /// <summary>
+        /// 賃金台帳の対象スタッフ（スタッフ番号順）。スタッフ情報にない人（賃金台帳CSVだけにある人）も、CSVの氏名・性別で含める
+        /// </summary>
+        public List<StaffMember> LedgerStaff(Dictionary<string, LedgerMonth?[]> book)
+        {
+            var staff = repo.GetStaff().ToDictionary(s => s.EmployeeNo);
+            return book.Select(x => staff.GetValueOrDefault(x.Key) ?? (x.Value.FirstOrDefault(c => c != null) is { } m
+                    ? new StaffMember { EmployeeNo = x.Key, Name = m.Name, Gender = m.Gender }
+                    : null))
+                .OfType<StaffMember>()
+                .OrderBy(s => s.EmployeeNo.PadLeft(8, '0'))
+                .ToList();
+        }
+
+        /// <summary>賃金台帳CSVを取り込んでいるか</summary>
+        public bool HasSnLedger() => repo.GetBatches().Any(b => b.Kind == ImportKind.Ledger);
+
+        /// <summary>
+        /// 賃金台帳CSVの値（スタッフ番号・支給月 → 1か月分）。同じスタッフ・月は、後から取り込んだファイルの値を使う。
+        /// 同じファイルに同じ月の給与データが複数ある場合は合算する。
+        /// </summary>
+        public Dictionary<(string Emp, DateOnly Month), LedgerMonth> GetSnLedgerMonths(string? employeeNo = null, int? year = null)
+        {
+            var staff = repo.GetStaff().ToDictionary(s => s.EmployeeNo);
+            var result = new Dictionary<(string, DateOnly), LedgerMonth>();
+            foreach (var batch in SnLedgerBatches())
+            {
+                foreach (var (key, cached) in SnLedgerOf(batch))
+                {
+                    if ((employeeNo == null || key.Emp == employeeNo) && (year == null || key.Month.Year == year))
+                    {
+                        var ledger = cached.Clone();
+                        ledger.Category = staff.GetValueOrDefault(key.Emp)?.Category ?? "";
+                        result[key] = ledger;
+                    }
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 取込状況（種類ごとに、取り込んだ月の範囲・最新月・抜けている月・最終取込日時）。
+        /// 毎月の運用で取り込む入力結果一覧・賃金台帳・スタッフ情報は未取込でも表示し、それ以外は取込があるときだけ表示する。
+        /// </summary>
+        public List<ImportStatus> GetImportStatus()
+        {
+            var batches = repo.GetBatches();
+            var result = new List<ImportStatus>();
+            foreach (var (kind, monthLabel, always) in new[]
+            {
+                (ImportKind.Conditions, "締日の月", true),
+                (ImportKind.Ledger, "支給月", true),
+                (ImportKind.Staff, "", true),
+                (ImportKind.Attendance, "就業月", false),
+                (ImportKind.Payroll, "支給月", false),
+                (ImportKind.Insurance, "支給月", false),
+            })
+            {
+                var list = batches.Where(b => b.Kind == kind).ToList();
+                if (list.Count == 0 && !always)
+                {
+                    continue;
+                }
+                var months = list.SelectMany(BatchMonths).Distinct().Order().ToList();
+                var missing = new List<string>();
+                if (months.Count > 1)
+                {
+                    var set = months.ToHashSet();
+                    for (var m = MonthStart(months[0]); m < MonthStart(months[^1]); m = m.AddMonths(1))
+                    {
+                        if (!set.Contains($"{m:yyyy-MM}"))
+                        {
+                            missing.Add($"{m:yyyy-MM}");
+                        }
+                    }
+                }
+                var last = list.OrderByDescending(b => b.ImportedAt).FirstOrDefault();
+                result.Add(new ImportStatus(kind, monthLabel, months, missing, last?.ImportedAt, last?.FileName,
+                    kind == ImportKind.Staff ? repo.GetStaff().Count : null));
+            }
+            return result;
+        }
+
+        private static DateOnly MonthStart(string month) => DateOnly.ParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        /// <summary>取込に含まれる月。以前の取込（Months を持たない）は、賃金台帳CSVならデータから求め、それ以外は対象月を使う</summary>
+        private IEnumerable<string> BatchMonths(ImportBatch batch)
+        {
+            if (batch.Months.Count > 0)
+            {
+                return batch.Months;
+            }
+            if (batch.Kind == ImportKind.Ledger)
+            {
+                return SnLedgerOf(batch).Keys.Select(k => $"{k.Month:yyyy-MM}").Distinct();
+            }
+            return batch.TargetMonth == null || batch.Kind == ImportKind.Staff ? [] : [batch.TargetMonth];
+        }
+
+        /// <summary>賃金台帳CSVの取込（取込日時の順）</summary>
+        private List<ImportBatch> SnLedgerBatches() =>
+            repo.GetBatches().Where(b => b.Kind == ImportKind.Ledger).OrderBy(b => b.ImportedAt).ToList();
+
+        /// <summary>
+        /// 取込ごとの賃金台帳CSVの値（キャッシュ）。1年分・全員のCSVは保存データが数十MBになり、
+        /// 画面を開くたびに読み直すと遅いため、一度読んだ取込はメモリに保持する（取込データは確定後に変わらない）。
+        /// </summary>
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Dictionary<(string Emp, DateOnly Month), LedgerMonth>> snLedgerCache = new();
+
+        private Dictionary<(string Emp, DateOnly Month), LedgerMonth> SnLedgerOf(ImportBatch batch) => snLedgerCache.GetOrAdd(batch.Id, _ =>
+        {
+            // 削除された取込のキャッシュは捨てる
+            var alive = repo.GetBatches().Select(b => b.Id).ToHashSet();
+            foreach (var id in snLedgerCache.Keys.Where(id => !alive.Contains(id)))
+            {
+                snLedgerCache.TryRemove(id, out var _);
+            }
+            var inBatch = new Dictionary<(string Emp, DateOnly Month), LedgerMonth>();
+            foreach (var record in repo.GetBatchData(batch.Id).Payroll)
+            {
+                var key = (record.EmployeeNo, new DateOnly(record.PayDate.Year, record.PayDate.Month, 1));
+                var ledger = SnLedgerFormat.ToLedger(record, null, batch.FileName);
+                if (inBatch.TryGetValue(key, out var existing))
+                {
+                    existing.Merge(ledger);
+                }
+                else
+                {
+                    inBatch[key] = ledger;
+                }
+            }
+            return inBatch;
+        });
 
         /// <summary>
         /// 指定年（支給年）の賃金台帳。スタッフ番号 → 支給月（1～12月）ごとの値。
@@ -514,6 +681,16 @@ namespace StaffNavi.Services
                     Row(emp)[index] = ledger;
                 }
             }
+            // 賃金台帳CSV（スタッフナビゲーター）。給与計算書CSVがない月は、本システムの計算との比較（参考の差引支給額）にも使う
+            var compareBook = new Dictionary<(string Emp, int Index), LedgerMonth>(payrollBook);
+            foreach (var ((emp, month), ledger) in GetSnLedgerMonths(employeeNo, year))
+            {
+                if (source == LedgerSource.SnLedger)
+                {
+                    Row(emp)[month.Month - 1] = ledger;
+                }
+                compareBook.TryAdd((emp, month.Month - 1), ledger);
+            }
 
             var workMonths = GetMonths().Where(m => PayDateFor(DateOnly.ParseExact(m + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), settings).Year == year);
             foreach (var month in workMonths)
@@ -527,7 +704,7 @@ namespace StaffNavi.Services
                     {
                         var estimate = LaborCalculator.Estimate(s, view);
                         estimate.Source = view.SourceLabel;
-                        estimate.PayrollNetPay = payrollBook.GetValueOrDefault((s.Staff.EmployeeNo, index))?.NetPay;
+                        estimate.PayrollNetPay = compareBook.GetValueOrDefault((s.Staff.EmployeeNo, index))?.NetPay;
                         row[index] = estimate;
                     }
                     else

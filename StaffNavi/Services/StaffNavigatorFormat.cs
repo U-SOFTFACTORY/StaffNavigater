@@ -27,8 +27,9 @@ namespace StaffNavi.Services
             new("休出日数", LedgerValueKind.Days, s => s.HolidayWorkDays, 1),
             new("有給日数", LedgerValueKind.Days, s => s.PaidLeaveDays, 1),
             new("遅早日数", LedgerValueKind.Days, s => s.LateEarlyDays, 1),
-            new("特休/休２", LedgerValueKind.DayPair, s => s.SpecialLeaveDays, 1, Second: s => s.Leave2Days),
-            new("休３/休４", LedgerValueKind.DayPair, s => s.Leave3Days, 1, Second: s => s.Leave4Days),
+            // 「印刷用」シートと同じく、特休と休２（休３と休４）の日数の合計を表示する
+            new("特休/休２", LedgerValueKind.Days, s => s.SpecialLeaveDays + s.Leave2Days, 1),
+            new("休３/休４", LedgerValueKind.Days, s => s.Leave3Days + s.Leave4Days, 1),
             new("基本時間", LedgerValueKind.Time, s => s.BasicMinutes, 1),
             new("普通残時間", LedgerValueKind.Time, s => s.OvertimeMinutes, 1),
             new("深夜時間", LedgerValueKind.Time, s => s.NightMinutes, 1),
@@ -81,6 +82,36 @@ namespace StaffNavi.Services
 
             new("速払金", LedgerValueKind.Yen, s => s.AdvancePayment, 9),
         ];
+
+        /// <summary>
+        /// 表示する項目。「子ども・子育て支援金」は先方の賃金台帳（印刷用）にない行のため、金額がある場合だけ表示する
+        /// </summary>
+        public static IEnumerable<LedgerItem> ItemsFor(IEnumerable<LedgerMonth> months)
+        {
+            var child = HasChildSupport(months);
+            return LedgerItems.Where(i => child || i.Label != "子ども・子育て支援金");
+        }
+
+        public static bool HasChildSupport(IEnumerable<LedgerMonth> months) => months.Any(m => m.ChildSupport != 0);
+
+        /// <summary>賃金台帳CSVの項目（スタッフナビゲーターと同じ61項目。子ども・子育て支援金がある場合だけ最後に追加）</summary>
+        public static string[] CsvHeadersFor(IEnumerable<LedgerMonth> months) =>
+            HasChildSupport(months) ? LedgerCsvHeaders : LedgerCsvHeaders[..^1];
+
+        /// <summary>
+        /// 賃金台帳CSVの1行。childSupport が false（61項目）のときは、子ども・子育て支援金を健康保険に含めて出力する
+        /// （スタッフナビゲーターの賃金台帳CSVに支援金の項目がないため。社保合計・総控除額と合うようにする）
+        /// </summary>
+        public static object?[] CsvRowFor(LedgerMonth s, bool childSupport)
+        {
+            var row = LedgerCsvRow(s);
+            if (childSupport)
+            {
+                return row;
+            }
+            row[Array.IndexOf(LedgerCsvHeaders, "健康保険")] = s.HealthInsurance + s.ChildSupport;
+            return row[..^1];
+        }
 
         public static string FormatValue(LedgerItem item, LedgerMonth month) =>
             item.Kind == LedgerValueKind.DayPair
@@ -171,8 +202,8 @@ namespace StaffNavi.Services
             ];
         }
 
-        /// <summary>“時間:分”形式（例：01:30）</summary>
-        public static string Time(int minutes) => $"{minutes / 60:00}:{minutes % 60:00}";
+        /// <summary>“時間:分”形式（例：1:30、33:00。スタッフナビゲーターの賃金台帳CSVと同じ）</summary>
+        public static string Time(int minutes) => $"{minutes / 60}:{minutes % 60:00}";
 
         /// <summary>スタッフナビゲーターに合わせ、Shift_JISで出力する</summary>
         public static byte[] ToShiftJis(string csv) => Encoding.GetEncoding(932).GetBytes(csv);

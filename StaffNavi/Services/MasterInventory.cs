@@ -68,6 +68,7 @@ namespace StaffNavi.Services
             new("Staff", "スタッフ（締日・支払日、社保・雇用保険の加入、税区分・住民税）", MasterDataStatus.Provisional, "架空のスタッフ", Client + "（件数が多いため入力方法は要相談）", true, "随時"),
             new("Order", "受注（就業先・就業時間）", MasterDataStatus.Provisional, "架空の受注", Client + "（件数が多いため入力方法は要相談）", true, "随時"),
             new("Assign", "引当者（給与単価・割増）", MasterDataStatus.Provisional, "架空の引当・単価", Client + "（件数が多いため入力方法は要相談）", true, "随時"),
+            new("Area", "エリア設定（都道府県 → 支部9エリア）", MasterDataStatus.Provisional, "宮崎県 → 鹿児島の1件のみ（打合せで伺った例）", Client, true, "支部の変更時"),
             new("MinWage", "地域別最低賃金", MasterDataStatus.Registered, "2024〜2026年度・47都道府県と発効日（厚生労働省の一覧）", Us, false, "毎年10月ごろ"),
             new("IndustryWage", "特定（産業別）最低賃金", MasterDataStatus.Unregistered, "なし", Us + "／対象となる就業先の判定はディーラウンド", true, "毎年12月ごろ"),
             new("ChildSupport", "子ども・子育て支援金率", MasterDataStatus.Registered, "2026年度 0.23%", Us, false, "毎年3月（4月分から）"),
