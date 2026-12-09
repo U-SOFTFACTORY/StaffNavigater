@@ -380,7 +380,8 @@ namespace StaffNavi.Services
                 foreach (var line in staffMonth.Wages.Lines.Where(l => l.BelowMinimum))
                 {
                     var min = line.MinimumWage!;
-                    staffMonth.MonthWarnings.Add($"{line.Sheet.Order.Name}：単価 {Fmt.Yen(line.HourlyWage)}円が{view.Masters.Label(line.Prefecture)}の最低賃金 {Fmt.Yen(min.Amount)}円（{min.EffectiveDate:yyyy/MM/dd}発効）を下回っています");
+                    var basis = settings.MinimumWageBasis == MinimumWageBasis.StaffBranch ? $"スタッフの支部（{line.MinimumWagePrefecture}）" : line.MinimumWagePrefecture;
+                    staffMonth.MonthWarnings.Add($"{line.Sheet.Order.Name}：単価 {Fmt.Yen(line.HourlyWage)}円が{basis}の最低賃金 {Fmt.Yen(min.Amount)}円（{min.EffectiveDate:yyyy/MM/dd}発効）を下回っています");
                 }
             }
             var staff = staffMonth.Staff;

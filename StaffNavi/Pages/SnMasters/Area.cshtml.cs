@@ -9,11 +9,13 @@ namespace StaffNavi.Pages.SnMasters
     /// エリア設定マスタ（2026/12/09 打合せの要望）。
     /// ディーラウンドは社会保険・最低賃金を県別ではなく支部（9エリア）で管理しているため、
     /// 都道府県ごとに「どのエリアの料率・金額で計算するか」を設定する（例：宮崎県 → 鹿児島エリア）。
-    /// ここで設定すると、健康保険・介護保険・厚生年金・地域別最低賃金のすべてに適用される。
+    /// ここで設定すると健康保険の料率に適用される。地域別最低賃金は、設定で「スタッフの支部で判定」を選んだときだけ適用される。
     /// </summary>
     public class AreaModel(LaborRepository repo) : PageModel
     {
         public Dictionary<string, string> Map { get; private set; } = [];
+        /// <summary>最低賃金をスタッフの支部（エリア）で判定する設定か</summary>
+        public bool MinWageByBranch { get; private set; }
         public MasterSet Masters { get; private set; } = new([], []);
         public InsuranceRates? Rates { get; private set; }
         /// <summary>受注の就業先がある都道府県</summary>
@@ -28,6 +30,7 @@ namespace StaffNavi.Pages.SnMasters
             Rates = Masters.RatesFor(DateOnly.FromDateTime(Clock.Now.DateTime));
             WorkPrefectures = repo.GetOrders().Select(o => o.Prefecture).OfType<string>().ToHashSet();
             var settings = repo.GetSettings();
+            MinWageByBranch = settings.MinimumWageBasis == MinimumWageBasis.StaffBranch;
             InsurancePrefectures = repo.GetStaff().Select(s => s.InsurancePrefecture != "" ? s.InsurancePrefecture : settings.DefaultInsurancePrefecture).ToHashSet();
         }
 
@@ -43,7 +46,7 @@ namespace StaffNavi.Pages.SnMasters
                 .ToDictionary(x => x.Pref, x => x.Area);
             repo.SaveAreaMap(map);
             repo.AddLog(User.Identity?.Name ?? "", "マスタ", $"エリア設定を更新しました（{map.Count}件）");
-            TempData["Message"] = "エリア設定を保存しました。健康保険・介護保険・厚生年金・地域別最低賃金の計算に反映されます。";
+            TempData["Message"] = "エリア設定を保存しました。健康保険料率の計算（最低賃金をスタッフの支部で判定する設定のときは最低賃金も）に反映されます。";
             return RedirectToPage();
         }
     }

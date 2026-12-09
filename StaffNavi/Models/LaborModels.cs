@@ -384,6 +384,15 @@ namespace StaffNavi.Models
         };
     }
 
+    /// <summary>最低賃金の判定に使う都道府県</summary>
+    public enum MinimumWageBasis
+    {
+        /// <summary>就業先（SS）の都道府県のまま（エリアの読み替えなし）</summary>
+        Workplace,
+        /// <summary>スタッフの支部（スタッフ全データCSVの「保険料率」。エリア設定の読み替えあり）</summary>
+        StaffBranch,
+    }
+
     /// <summary>時間の端数処理を行う単位</summary>
     public enum RoundingTarget
     {
@@ -422,6 +431,8 @@ namespace StaffNavi.Models
 
         /// <summary>要確認：受注の単価が就業先の都道府県の最低賃金を下回る</summary>
         public bool CheckMinimumWage { get; set; } = true;
+        /// <summary>最低賃金の判定に使う都道府県（就業先の都道府県のまま／スタッフの支部）</summary>
+        public MinimumWageBasis MinimumWageBasis { get; set; } = MinimumWageBasis.Workplace;
         /// <summary>要確認：社会保険の加入状況と月の労働時間が合わない</summary>
         public bool CheckSocialInsurance { get; set; } = true;
         /// <summary>社会保険の確認に使う月の労働時間（時間）</summary>

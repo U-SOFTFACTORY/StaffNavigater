@@ -8,6 +8,8 @@
     string Pct(decimal rate) => (rate * 100).ToString("0.###");
     // エリア設定（例：宮崎県 → 鹿児島エリア）。設定のある都道府県は、エリアの都道府県の値で計算する
     var areaMap = Repo.GetAreaMap();
+    // 最低賃金をスタッフの支部で判定する設定のときだけ、最低賃金にもエリアを使う
+    var minWageByBranch = Repo.GetSettings().MinimumWageBasis == MinimumWageBasis.StaffBranch;
     (string Name, string Prefecture)? Area(string p) => MasterSet.CalcPrefecture(areaMap, p) != p ? MasterSet.AreaFor(areaMap, p) : null;
     (string Key, string Label, string Icon)[] tabs = [("minwage", "最低賃金（都道府県別）", "coin"), ("insurance", "社会保険料率", "shield"), ("grades", "標準報酬月額", "ledger")];
 }
@@ -60,6 +62,10 @@ else if (Model.Tab == "minwage")
                 </form>
             </div>
         </div>
+        <div class="small text-muted mb-2">
+            最低賃金の判定：<strong>@(minWageByBranch ? "スタッフごとの支部（エリア設定の都道府県の額）" : "就業先（SS）の都道府県のまま")</strong>
+            （<a href="/Settings/Index">設定</a>で変更できます）
+        </div>
         <form method="post" asp-page-handler="SaveWages">
             <input type="hidden" name="year" value="@Model.Year" />
             <div class="table-wrap" style="max-height: 640px">
@@ -74,7 +80,7 @@ else if (Model.Tab == "minwage")
                             <tr class="@(used ? "row-used" : "")">
                                 <td class="fw-bold text-nowrap">@w.Prefecture @if (used) { <span class="pill pill-blue">就業先あり</span> }</td>
                                 <td class="small text-muted">@region</td>
-                                <td class="small text-nowrap">@if (Area(w.Prefecture) is { } a) { <span class="pill pill-purple" title="計算は@(a.Prefecture)の金額で行います">@a.Name（@(a.Prefecture)の額で計算）</span> }</td>
+                                <td class="small text-nowrap">@if (minWageByBranch && Area(w.Prefecture) is { } a) { <span class="pill pill-purple" title="計算は@(a.Prefecture)の金額で行います">@a.Name（@(a.Prefecture)の額で計算）</span> }</td>
                                 <td class="num"><input class="form-control form-control-sm text-end" type="number" name="amount[@w.Prefecture]" value="@(w.Amount > 0 ? w.Amount : "")" min="500" max="5000" style="width: 100px; margin-left: auto" /></td>
                                 <td><input class="form-control form-control-sm" type="date" name="date[@w.Prefecture]" value="@(w.EffectiveDate != default ? w.EffectiveDate.ToString("yyyy-MM-dd") : "")" style="width: 150px" /></td>
                                 <td class="num text-muted">@(prev != null ? Fmt.Yen(prev.Amount) : "")</td>

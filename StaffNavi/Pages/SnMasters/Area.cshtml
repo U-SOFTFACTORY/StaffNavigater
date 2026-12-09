@@ -11,13 +11,13 @@
 }
 
 <div class="panel mb-3">
-    <div class="panel-title"><h2>エリア（支部）と対象の都道府県</h2><span class="small text-muted">@Model.Map.Count 件の都道府県をエリアの料率・金額で計算</span></div>
+    <div class="panel-title"><h2>エリア（支部）と対象の都道府県</h2><span class="small text-muted">@Model.Map.Count 件の都道府県を、ほかの都道府県の料率・金額で計算</span></div>
     <div class="area-cards">
         @foreach (var a in MasterData.Areas)
         {
             var members = Members(a);
             <div class="area-card">
-                <div class="fw-bold">@a.Name<span class="small text-muted fw-normal ms-1">（@a.Prefecture の料率・金額）</span></div>
+                <div class="fw-bold">@a.Prefecture<span class="small text-muted fw-normal ms-1">（@(a.Name)支部）</span></div>
                 <div class="small">
                     @foreach (var p in members)
                     {
@@ -38,8 +38,8 @@
         <table class="table table-app table-sm master-table">
             <thead>
                 <tr>
-                    <th>都道府県</th><th>地方区分</th><th>エリア（計算に使う料率・金額）</th><th>計算に使う都道府県</th>
-                    <th class="num">地域別最低賃金（本日）</th><th class="num">健康保険料率（@(r?.FiscalYear)年度）</th><th>使用状況</th>
+                    <th>都道府県</th><th>地方区分</th><th>エリア（計算に使う料率・金額）</th>
+                    <th class="num">地域別最低賃金（本日）@if (!Model.MinWageByBranch) { <div class="small fw-normal">都道府県の額</div> }</th><th class="num">健康保険料率（@(r?.FiscalYear)年度）</th><th>使用状況</th>
                 </tr>
             </thead>
             <tbody>
@@ -47,29 +47,21 @@
                 {
                     var calc = Model.Masters.CalcPrefecture(pref)!;
                     var mapped = calc != pref;
-                    var min = Model.Masters.MinimumWageFor(pref, today);
-                    var own = MasterData.Areas.FirstOrDefault(a => a.Prefecture == pref).Name;
+                    var min = Model.Masters.MinimumWageFor(pref, today, Model.MinWageByBranch);
                     var current = Model.Map.GetValueOrDefault(pref) ?? "";
                     <tr class="@(mapped ? "row-area" : "")">
                         <td class="fw-bold text-nowrap">@pref</td>
                         <td class="small text-muted">@region</td>
                         <td>
-                            <select class="form-select form-select-sm sn-calc" name="area[@pref]" style="width: 210px">
-                                @if (own != null)
-                                {
-                                    <option value="">@own（この都道府県がエリア）</option>
-                                }
-                                else
-                                {
-                                    <option value="">（都道府県のまま）</option>
-                                }
+                            @* 選択肢は都道府県名だけ（自分の都道府県＋支部のある都道府県）。値は支部名で保存する *@
+                            <select class="form-select form-select-sm sn-calc" name="area[@pref]" style="width: 150px">
+                                <option value="">@pref</option>
                                 @foreach (var a in MasterData.Areas.Where(a => a.Prefecture != pref))
                                 {
-                                    <option value="@a.Name" selected="@(current == a.Name)">@a.Name（@a.Prefecture）</option>
+                                    <option value="@a.Name" selected="@(current == a.Name)">@a.Prefecture</option>
                                 }
                             </select>
                         </td>
-                        <td class="text-nowrap">@if (mapped) { <span>@calc <span class="pill pill-purple">エリア</span></span> } else { <span class="text-muted">@pref</span> }</td>
                         <td class="num">@(min != null ? Fmt.Yen(min.Amount) + "円" : "-")</td>
                         <td class="num">@(r != null ? (r.HealthRates.GetValueOrDefault(calc) * 100).ToString("0.00") + "%" : "-")</td>
                         <td class="text-nowrap">
@@ -82,7 +74,7 @@
         </table>
     </div>
     <div class="small text-muted mt-2">
-        「地域別最低賃金」「健康保険料率」は、エリアの都道府県の金額・料率（計算に使う値）を表示しています。介護保険・厚生年金・子ども・子育て支援金の料率は全国一律のため、エリアで金額は変わりません。
+        「健康保険料率」は、エリアで選んだ都道府県の料率（計算に使う値）を表示しています。「地域別最低賃金」は、@(Model.MinWageByBranch ? "最低賃金をスタッフの支部で判定する設定のため、エリアで選んだ都道府県の額です。" : "最低賃金を就業先の都道府県で判定する設定のため、エリアに関係なくその都道府県の額です。")介護保険・厚生年金・子ども・子育て支援金の料率は全国一律のため、エリアで金額は変わりません。
     </div>
 </form>
 
@@ -95,7 +87,7 @@
 
 @section Notes {
     <div class="small text-muted mt-2">
-        ここで設定したエリアは、健康保険・介護保険・厚生年金・地域別最低賃金のすべてに適用されます（各マスタにも「エリア」として表示します）。
-        料率・最低賃金のマスタは都道府県別のまま持ち、計算するときにエリアの都道府県の値に読み替えます（例：宮崎県のSS・スタッフは鹿児島県の値で計算）。
+        ここで設定したエリアは、健康保険料率の計算に適用されます（各マスタにも「エリア」として表示します）。地域別最低賃金にも使うかどうかは、<a href="/Settings/Index">設定</a>の「最低賃金の判定に使う都道府県」で選びます（現在：@(Model.MinWageByBranch ? "スタッフごとの支部" : "就業先の都道府県のまま")）。
+        料率・最低賃金のマスタは都道府県別のまま持ち、計算するときにエリアで選んだ都道府県の値を使います（例：宮崎県のエリアに鹿児島県を選ぶと、宮崎県のSS・スタッフは鹿児島県の値で計算）。
     </div>
 }

@@ -124,7 +124,19 @@
                 <div class="panel-title"><h2>要確認にする条件（月単位）</h2></div>
                 <div class="form-check mb-2">
                     <input class="form-check-input" asp-for="Input.CheckMinimumWage" />
-                    <label class="form-check-label" asp-for="Input.CheckMinimumWage">受注の単価が、就業先の都道府県の最低賃金（その月の勤務日に適用される額）を下回る</label>
+                    <label class="form-check-label" asp-for="Input.CheckMinimumWage">受注の単価が、最低賃金（その月の勤務日に適用される額）を下回る</label>
+                </div>
+                <div class="ms-4 mb-3">
+                    <div class="small fw-bold mb-1">最低賃金の判定に使う都道府県</div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" asp-for="Input.MinimumWageBasis" value="@MinimumWageBasis.Workplace" id="mwWorkplace" />
+                        <label class="form-check-label" for="mwWorkplace">就業先（SS）の都道府県のまま</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" asp-for="Input.MinimumWageBasis" value="@MinimumWageBasis.StaffBranch" id="mwBranch" />
+                        <label class="form-check-label" for="mwBranch">スタッフごとの支部（スタッフ全データの「保険料率」。<a asp-page="/SnMasters/Area">エリア設定</a>の都道府県で判定）</label>
+                    </div>
+                    <div class="form-text">法令上、地域別最低賃金は就業先（派遣先）の所在地の額が適用されます。</div>
                 </div>
                 <div class="form-check d-flex flex-wrap align-items-center gap-2">
                     <input class="form-check-input" asp-for="Input.CheckSocialInsurance" />
@@ -163,7 +175,7 @@
     <div class="col-xl-8">
         <div class="panel">
             <div class="panel-title"><h2>受注一覧（@Model.Orders.Count 件）</h2></div>
-            <p class="small text-muted">タイムシートの受注番号から、就業先・勤務帯・所定時間・単価を判断します。最低賃金は所在地の都道府県で判定します（本日 @today.ToString("yyyy/MM/dd") 時点）。</p>
+            <p class="small text-muted">タイムシートの受注番号から、就業先・勤務帯・所定時間・単価を判断します。最低賃金の列は所在地の都道府県の額です@(Model.Input.MinimumWageBasis == MinimumWageBasis.StaffBranch ? "（スタッフの支部で判定する設定のため、要確認の判定にはスタッフの支部の額を使います）" : "")（本日 @today.ToString("yyyy/MM/dd") 時点）。</p>
             <div class="table-wrap">
                 <table class="table table-app table-sm">
                     <thead><tr><th>受注番号</th><th>受注名称</th><th>就業先・所在地</th><th>区分（所定の勤務帯）</th><th class="num">所定時間</th><th class="num">単価</th><th class="num">最低賃金</th><th class="num">交通費（日額）</th></tr></thead>

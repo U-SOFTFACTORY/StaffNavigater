@@ -22,6 +22,7 @@ namespace StaffNavi.Pages.Settings
         public decimal IncomeTaxPercent { get; set; }
         public decimal IncomeTaxOtsuPercent { get; set; }
         public bool CheckMinimumWage { get; set; }
+        public MinimumWageBasis MinimumWageBasis { get; set; }
         public bool CheckSocialInsurance { get; set; }
         public int SocialInsuranceHours { get; set; } = 88;
 
@@ -40,6 +41,7 @@ namespace StaffNavi.Pages.Settings
             IncomeTaxPercent = s.IncomeTaxRate * 100,
             IncomeTaxOtsuPercent = s.IncomeTaxRateOtsu * 100,
             CheckMinimumWage = s.CheckMinimumWage,
+            MinimumWageBasis = s.MinimumWageBasis,
             CheckSocialInsurance = s.CheckSocialInsurance,
             SocialInsuranceHours = s.SocialInsuranceHours,
         };
@@ -59,6 +61,7 @@ namespace StaffNavi.Pages.Settings
             s.IncomeTaxRate = IncomeTaxPercent / 100;
             s.IncomeTaxRateOtsu = IncomeTaxOtsuPercent / 100;
             s.CheckMinimumWage = CheckMinimumWage;
+            s.MinimumWageBasis = Enum.IsDefined(MinimumWageBasis) ? MinimumWageBasis : MinimumWageBasis.Workplace;
             s.CheckSocialInsurance = CheckSocialInsurance;
             s.SocialInsuranceHours = SocialInsuranceHours;
         }

@@ -33,14 +33,23 @@ namespace StaffNavi.Services
         public string Label(string? prefecture) =>
             AreaOf(prefecture) is { } area && CalcPrefecture(prefecture) != prefecture ? $"{prefecture}（{area}エリア）" : prefecture ?? "";
 
-        /// <summary>指定日に適用される最低賃金（発効日がその日以前で最も新しいもの）。エリア設定があればエリアの都道府県の金額</summary>
-        public MinimumWage? MinimumWageFor(string? prefecture, DateOnly date)
+        /// <summary>
+        /// 指定日に適用される最低賃金（発効日がその日以前で最も新しいもの）。
+        /// useArea が true のときはエリア設定で選んだ都道府県の金額（スタッフの支部で判定する場合）、false のときはその都道府県の金額
+        /// </summary>
+        public MinimumWage? MinimumWageFor(string? prefecture, DateOnly date, bool useArea = false)
         {
-            var calc = CalcPrefecture(prefecture);
+            var calc = useArea ? CalcPrefecture(prefecture) : prefecture;
             return calc == null ? null : MinimumWages
                 .Where(w => w.Prefecture == calc && w.EffectiveDate <= date)
                 .MaxBy(w => w.EffectiveDate);
         }
+
+        /// <summary>最低賃金の判定に使う都道府県（設定により、就業先の都道府県のまま、またはスタッフの支部をエリア設定で読み替えたもの）</summary>
+        public string? MinimumWagePrefecture(LaborSettings settings, string? workplacePrefecture, StaffMember staff) =>
+            settings.MinimumWageBasis == MinimumWageBasis.StaffBranch
+                ? CalcPrefecture(staff.InsurancePrefecture != "" ? staff.InsurancePrefecture : settings.DefaultInsurancePrefecture)
+                : workplacePrefecture;
 
         /// <summary>指定日（支給日）に適用される社会保険料率</summary>
         public InsuranceRates? RatesFor(DateOnly date) =>

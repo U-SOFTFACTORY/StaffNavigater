@@ -9,6 +9,8 @@ namespace StaffNavi.Services
         /// <summary>基本の単価（最低賃金の判定に使う）</summary>
         public int HourlyWage { get; set; }
         public string? Prefecture { get; set; }
+        /// <summary>最低賃金の判定に使った都道府県（設定により就業先の都道府県、またはスタッフの支部）</summary>
+        public string? MinimumWagePrefecture { get; set; }
         /// <summary>この月の勤務日に適用される最低賃金のうち最も高いもの</summary>
         public MinimumWage? MinimumWage { get; set; }
         public bool BelowMinimum => MinimumWage != null && HourlyWage < MinimumWage.Amount;
@@ -96,12 +98,17 @@ namespace StaffNavi.Services
             foreach (var sheet in staffMonth.Sheets)
             {
                 var order = sheet.Order;
-                var line = new WageLine { Sheet = sheet, Prefecture = order.Prefecture };
+                var line = new WageLine
+                {
+                    Sheet = sheet,
+                    Prefecture = order.Prefecture,
+                    MinimumWagePrefecture = masters.MinimumWagePrefecture(settings, order.Prefecture, staffMonth.Staff),
+                };
                 SetRule(line, order, settings, conditions?.GetValueOrDefault((staffMonth.Staff.EmployeeNo, order.OrderNo)));
                 var workDays = sheet.Days.Where(d => d.Calc.WorkMinutes > 0 || d.Calc.PaidLeaveMinutes > 0).Select(d => d.Date).ToList();
                 if (workDays.Count > 0)
                 {
-                    line.MinimumWage = workDays.Select(d => masters.MinimumWageFor(line.Prefecture, d)).Where(w => w != null).MaxBy(w => w!.Amount);
+                    line.MinimumWage = workDays.Select(d => masters.MinimumWageFor(line.MinimumWagePrefecture, d)).Where(w => w != null).MaxBy(w => w!.Amount);
                 }
                 if (line.RoundDaily)
                 {
