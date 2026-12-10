@@ -80,9 +80,8 @@ namespace StaffNavi.Pages.Ledger
                 return RedirectToPage();
             }
             var filled = Columns.Where(c => c != null).Select(c => c!).ToList();
-            var child = StaffNavigatorFormat.HasChildSupport(filled);
-            var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.CsvHeadersFor(filled) };
-            rows.AddRange(filled.Select(c => StaffNavigatorFormat.CsvRowFor(c, child)));
+            var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders };
+            rows.AddRange(filled.Select(c => StaffNavigatorFormat.LedgerCsvRow(c)));
             var sourceLabel = LedgerSource.Label();
             var fileBase = $"賃金台帳_{Year}_{Current.EmployeeNo}";
             if (ExcelExport.ParseFormat(format) == ExportFormat.Excel)

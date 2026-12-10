@@ -56,8 +56,8 @@ namespace StaffNavi.Pages.Import
                 .OrderBy(x => x.Key.PadLeft(8, '0'))
                 .SelectMany(x => x.Value.Where(c => c != null).Select(c => c!))
                 .ToList();
-            var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders[..^1] };
-            rows.AddRange(months.Select(c => StaffNavigatorFormat.CsvRowFor(c, false)));
+            var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders };
+            rows.AddRange(months.Select(c => StaffNavigatorFormat.LedgerCsvRow(c)));
             return File(StaffNavigatorFormat.ToShiftJis(CsvText.Write(rows)), "text/csv", $"賃金台帳_{year}_サンプル.csv");
         }
 

@@ -152,7 +152,7 @@
                             @{
                                 var previousGroup = 0;
                             }
-                            @foreach (var item in StaffNavigatorFormat.ItemsFor(filled))
+                            @foreach (var item in StaffNavigatorFormat.LedgerItems)
                             {
                                 var cls = (item.Group != previousGroup && previousGroup != 0 ? "group-start " : "") + (item.Strong ? "fw-bold table-light" : "");
                                 previousGroup = item.Group;
@@ -209,7 +209,7 @@
                         @Icons.Svg("help", 18)
                         <div>
                             <span class="pill pill-green">賃金台帳CSV</span> の月は、スタッフナビゲーターの<strong>賃金台帳CSV</strong>（給与管理｜賃金台帳印刷｜CSV）の値です。
-                            先方の賃金台帳Excelと同じく、各項目はCSVの値をそのまま使い、課税支給額・雇用保険対象額・社保合計・課税対象額・総控除額・差引支給額は「印刷用」シートと同じ式で求めています。
+                            先方の賃金台帳Excelと同じく、各項目はCSVの値をそのまま使い、課税支給額・雇用保険対象額・社保合計・課税対象額・総控除額・差引支給額は「印刷用」シートと同じ式で求めています（雇用保険対象額はスタッフナビゲーターの値と一部異なりますが、Excelの式に統一しています）。
                             @if (!Model.HasSnLedger)
                             {
                                 <span>賃金台帳CSVがまだ取り込まれていないため、<a asp-page="/Import/Index">CSV取込</a>から取り込んでください。</span>
@@ -235,7 +235,7 @@
                         </div>
                     </div>
                 }
-                <div class="small text-muted mt-2">項目と並び順は、先方の賃金台帳（Excel「印刷用」シート）と同じです（「子ども・子育て支援金」は金額がある場合だけ表示）。支給日は締日（末日）の翌月@(Model.Columns.FirstOrDefault(c => c != null) is { } first ? first.PayDate.Day : 25)日前後（土日の場合は直前の平日）です。</div>
+                <div class="small text-muted mt-2">項目と並び順は、先方の賃金台帳（Excel「印刷用」シート）と同じです（「子ども・子育て支援金」は健康保険に含めて表示）。支給日は締日（末日）の翌月@(Model.Columns.FirstOrDefault(c => c != null) is { } first ? first.PayDate.Day : 25)日前後（土日の場合は直前の平日）です。</div>
             </div>
         }
     </div>

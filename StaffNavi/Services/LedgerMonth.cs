@@ -305,7 +305,8 @@ namespace StaffNavi.Services
                 + s.CommuteTaxable + s.LateEarlyDeduction + s.AbsenceDeduction + s.LeavePay + s.LeaveDeduction + s.OtherTaxable;
             s.NonTaxablePay = s.CommuteNonTaxable + s.OtherNonTaxable;
             s.GrossPay = s.TaxablePay + s.NonTaxablePay;
-            // 雇用保険対象額＝基本～その他課税（交通費非課税を含み、その他非課税は含まない）
+            // 雇用保険対象額＝基本～その他課税（交通費非課税を含み、その他非課税は含まない）。
+            // スタッフナビゲーターの値は一部でその他非課税を含むが、先方回答（2026/12/10）によりExcelの式に統一する（SN側の式に不備あり）
             s.EmploymentInsuranceBase = s.TaxablePay + s.CommuteNonTaxable;
             s.SocialInsuranceTotal = s.HealthInsurance + s.CareInsurance + s.Pension + s.PensionFund + s.EmploymentInsurance;
             s.TaxableAmount = s.TaxablePay - s.SocialInsuranceTotal;

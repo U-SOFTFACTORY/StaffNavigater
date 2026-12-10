@@ -57,9 +57,8 @@ namespace StaffNavi.Pages.Output
                 .OrderBy(x => x.Key.PadLeft(8, '0'))
                 .ToList();
             var all = book.SelectMany(x => x.Value.Where(c => c != null)).Select(c => c!).ToList();
-            var child = StaffNavigatorFormat.HasChildSupport(all);
-            var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.CsvHeadersFor(all) };
-            rows.AddRange(all.Select(c => StaffNavigatorFormat.CsvRowFor(c, child)));
+            var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders };
+            rows.AddRange(all.Select(c => StaffNavigatorFormat.LedgerCsvRow(c)));
             var siteLabel = string.IsNullOrEmpty(site) ? "全就業先" : site;
             var sourceLabel = ledgerSource.Label();
             if (ExcelExport.ParseFormat(format) == ExportFormat.Excel)

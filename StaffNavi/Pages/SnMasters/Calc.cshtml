@@ -25,8 +25,9 @@
     var pg = StandardRemuneration.PensionGradeFor(hg);
     var pStd = StandardRemuneration.Pension(pg);
     var healthRate = rates.HealthRates.GetValueOrDefault(pref);
-    var health = WageCalculator.InsuranceRound(hStd * healthRate / 2);
+    // 子ども・子育て支援金は健康保険料に合算して控除する（合算した額で端数処理）
     var child = WageCalculator.InsuranceRound(hStd * rates.ChildSupportRate / 2);
+    var health = WageCalculator.InsuranceRound(hStd * (healthRate + rates.ChildSupportRate) / 2) - child;
     var pension = WageCalculator.InsuranceRound(pStd * rates.PensionRate / 2);
     var employment = WageCalculator.InsuranceRound(gross * rates.EmploymentRate);
     var social = health + child + pension + employment;
@@ -103,8 +104,7 @@
                 控除する月は、基本マスタの「社会保険料の徴収方法」（翌月徴収／当月徴収）で決めます。等級は算定・月変で決まった値をスタッフ登録に登録します（給与から毎月求めるものではありません）。
             </div>
             <div class="calc-src"><a href="/SnMasters/Staff">スタッフ登録｜保険タブ</a><a href="/SnMasters/Health">健康保険マスタ</a><a href="/SnMasters/Care">介護保険マスタ</a><a href="/SnMasters/Pension">厚生年金マスタ</a><a class="orig" href="/SnMasters/ChildSupport">子ども・子育て支援金マスタ</a><a href="/SnMasters/Basic">基本マスタ｜保険料タブ</a><a class="orig" href="/SnMasters/Area">エリア設定マスタ</a></div>
-            <div class="calc-formula">例）健康保険 @(hg)等級（@Y(hStd)）× @Pct(healthRate) ÷ 2 ＝ @Y(health)
-　　子ども・子育て支援金 @Y(hStd) × @Pct(rates.ChildSupportRate) ÷ 2 ＝ @Y(child)
+            <div class="calc-formula">例）健康保険（子ども・子育て支援金を含む） @(hg)等級（@Y(hStd)）×（@Pct(healthRate) ＋ @Pct(rates.ChildSupportRate)）÷ 2 ＝ @Y(health + child)
 　　厚生年金 @(pg)等級（@Y(pStd)）× @Pct(rates.PensionRate) ÷ 2 ＝ @Y(pension)</div>
         </div>
     </div>

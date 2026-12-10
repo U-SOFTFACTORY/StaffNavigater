@@ -15,7 +15,7 @@ namespace StaffNavi.Services
         /// <param name="master">マスタで計算した賃金台帳（LaborCalculator.Estimate の useImportedInsurance = false）</param>
         public static List<InsuranceDiff> Compare(LedgerMonth master, InsuranceRecord record) =>
         [
-            // 月別社会保険料一覧の健康保険は、子ども・子育て支援金を含む想定（実データで要確認）
+            // 月別社会保険料一覧の健康保険は、子ども・子育て支援金を含む（先方回答 2026/12/10）
             new("健康保険", master.HealthInsurance + master.ChildSupport, record.Health),
             new("介護保険", master.CareInsurance, record.Care),
             new("厚生年金", master.Pension + master.PensionFund, record.Pension + record.PensionFund),

@@ -182,9 +182,12 @@ namespace StaffNavi.Services
                 if (staff.HealthInsured)
                 {
                     decimal standard = StandardRemuneration.Health(staff.HealthGrade);
-                    ledger.HealthInsurance = WageCalculator.InsuranceRound(standard * rates.HealthRates.GetValueOrDefault(view.Masters.CalcPrefecture(prefecture)!) / 2);
+                    // 子ども・子育て支援金は健康保険料に合算して控除する（先方回答 2026/12/10）。合算した額で端数処理し、内訳として支援金を分ける
+                    var healthRate = rates.HealthRates.GetValueOrDefault(view.Masters.CalcPrefecture(prefecture)!);
+                    var childRate = view.Masters.ChildSupportRateFor(view.PayDate);
+                    ledger.ChildSupport = WageCalculator.InsuranceRound(standard * childRate / 2);
+                    ledger.HealthInsurance = WageCalculator.InsuranceRound(standard * (healthRate + childRate) / 2) - ledger.ChildSupport;
                     ledger.CareInsurance = staff.CareInsured ? WageCalculator.InsuranceRound(standard * rates.CareRate / 2) : 0;
-                    ledger.ChildSupport = WageCalculator.InsuranceRound(standard * rates.ChildSupportRate / 2);
                 }
                 if (staff.PensionInsured)
                 {
@@ -195,7 +198,7 @@ namespace StaffNavi.Services
             if (useImportedInsurance && view.Insurance?.GetValueOrDefault(staff.EmployeeNo) is { } imported)
             {
                 ledger.CalculatedInsuranceTotal = ledger.HealthInsurance + ledger.CareInsurance + ledger.ChildSupport + ledger.Pension + ledger.EmploymentInsurance;
-                // 月別社会保険料一覧の健康保険は子ども・子育て支援金を含む想定（実データで要確認）。台帳では支援金の行を分けて表示する
+                // 月別社会保険料一覧の健康保険は子ども・子育て支援金を含む（先方回答 2026/12/10）。内訳として支援金を分けて持つ（台帳・CSVでは健康保険に合算して表示）
                 ledger.ChildSupport = Math.Min(ledger.ChildSupport, imported.Health);
                 ledger.HealthInsurance = imported.Health - ledger.ChildSupport;
                 ledger.CareInsurance = imported.Care;

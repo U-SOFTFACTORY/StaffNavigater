@@ -51,6 +51,12 @@ namespace StaffNavi.Services
                 ? CalcPrefecture(staff.InsurancePrefecture != "" ? staff.InsurancePrefecture : settings.DefaultInsurancePrefecture)
                 : workplacePrefecture;
 
+        /// <summary>
+        /// 子ども・子育て支援金率。支援金は「4月分（5月納付分）」から始まり、健康保険料（3月分から改定）より1か月遅いため、
+        /// 支給日の前月の年度の率を使う（翌月徴収：2026年5月支給の給与から控除）
+        /// </summary>
+        public decimal ChildSupportRateFor(DateOnly payDate) => RatesFor(payDate.AddMonths(-1))?.ChildSupportRate ?? 0;
+
         /// <summary>指定日（支給日）に適用される社会保険料率</summary>
         public InsuranceRates? RatesFor(DateOnly date) =>
             InsuranceRates.LastOrDefault(r => r.ApplyFrom <= date) ?? InsuranceRates.FirstOrDefault();

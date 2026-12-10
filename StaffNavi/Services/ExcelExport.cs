@@ -104,7 +104,7 @@ namespace StaffNavi.Services
             var filled = columns.Where(c => c != null).Select(c => c!).ToList();
             var r = 9;
             var previous = 0;
-            foreach (var item in StaffNavigatorFormat.ItemsFor(filled))
+            foreach (var item in StaffNavigatorFormat.LedgerItems)
             {
                 if (item.Group != previous)
                 {

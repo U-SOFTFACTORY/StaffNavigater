@@ -61,9 +61,9 @@ namespace StaffNavi.Services
             new("雇用保険対象額", LedgerValueKind.Yen, s => s.EmploymentInsuranceBase, 3),
 
             new("扶養家族人数", LedgerValueKind.Count, s => s.Dependents, 4),
-            new("健康保険", LedgerValueKind.Yen, s => s.HealthInsurance, 4),
+            // 健康保険は子ども・子育て支援金を含む（先方回答 2026/12/10：介護保険と同様に健康保険料に合算して控除）
+            new("健康保険", LedgerValueKind.Yen, s => s.HealthInsurance + s.ChildSupport, 4),
             new("介護保険", LedgerValueKind.Yen, s => s.CareInsurance, 4),
-            new("子ども・子育て支援金", LedgerValueKind.Yen, s => s.ChildSupport, 4),
             new("厚生年金", LedgerValueKind.Yen, s => s.Pension, 4),
             new("厚生年金基金", LedgerValueKind.Yen, s => s.PensionFund, 4),
             new("雇用保険", LedgerValueKind.Yen, s => s.EmploymentInsurance, 4),
@@ -82,36 +82,6 @@ namespace StaffNavi.Services
 
             new("速払金", LedgerValueKind.Yen, s => s.AdvancePayment, 9),
         ];
-
-        /// <summary>
-        /// 表示する項目。「子ども・子育て支援金」は先方の賃金台帳（印刷用）にない行のため、金額がある場合だけ表示する
-        /// </summary>
-        public static IEnumerable<LedgerItem> ItemsFor(IEnumerable<LedgerMonth> months)
-        {
-            var child = HasChildSupport(months);
-            return LedgerItems.Where(i => child || i.Label != "子ども・子育て支援金");
-        }
-
-        public static bool HasChildSupport(IEnumerable<LedgerMonth> months) => months.Any(m => m.ChildSupport != 0);
-
-        /// <summary>賃金台帳CSVの項目（スタッフナビゲーターと同じ61項目。子ども・子育て支援金がある場合だけ最後に追加）</summary>
-        public static string[] CsvHeadersFor(IEnumerable<LedgerMonth> months) =>
-            HasChildSupport(months) ? LedgerCsvHeaders : LedgerCsvHeaders[..^1];
-
-        /// <summary>
-        /// 賃金台帳CSVの1行。childSupport が false（61項目）のときは、子ども・子育て支援金を健康保険に含めて出力する
-        /// （スタッフナビゲーターの賃金台帳CSVに支援金の項目がないため。社保合計・総控除額と合うようにする）
-        /// </summary>
-        public static object?[] CsvRowFor(LedgerMonth s, bool childSupport)
-        {
-            var row = LedgerCsvRow(s);
-            if (childSupport)
-            {
-                return row;
-            }
-            row[Array.IndexOf(LedgerCsvHeaders, "健康保険")] = s.HealthInsurance + s.ChildSupport;
-            return row[..^1];
-        }
 
         public static string FormatValue(LedgerItem item, LedgerMonth month) =>
             item.Kind == LedgerValueKind.DayPair
@@ -147,8 +117,6 @@ namespace StaffNavi.Services
             "遅早控除", "欠勤控除", "休暇手当", "休暇控除", "その他課税", "その他非課税", "課税支給額", "非課税支給額", "総支給額",
             "雇用保険対象額", "扶養家族人数", "健康保険", "介護保険", "厚生年金", "厚生年金基金", "雇用保険", "社保合計",
             "課税対象額", "所得税", "年調過不足額", "住民税", "控除", "総控除額", "差引支給額", "速払金",
-            // 2026年4月から（先方の賃金台帳Excelにはない項目のため、最後に追加）
-            "子ども・子育て支援金",
         ];
 
         public static object?[] LedgerCsvRow(LedgerMonth s) =>
@@ -161,9 +129,8 @@ namespace StaffNavi.Services
             Time(s.HolidayMinutes), Time(s.OtherOvertimeMinutes), Time(s.PaidLeaveMinutes), Time(s.LateEarlyMinutes),
             s.BasicPay, s.OvertimePay, s.NightPay, s.NightOvertimePay, s.HolidayPay, s.OtherOvertimePay, s.PaidLeavePay, s.CommuteNonTaxable, s.CommuteTaxable,
             s.LateEarlyDeduction, s.AbsenceDeduction, s.LeavePay, s.LeaveDeduction, s.OtherTaxable, s.OtherNonTaxable, s.TaxablePay, s.NonTaxablePay, s.GrossPay,
-            s.EmploymentInsuranceBase, s.Dependents, s.HealthInsurance, s.CareInsurance, s.Pension, s.PensionFund, s.EmploymentInsurance, s.SocialInsuranceTotal,
+            s.EmploymentInsuranceBase, s.Dependents, s.HealthInsurance + s.ChildSupport, s.CareInsurance, s.Pension, s.PensionFund, s.EmploymentInsurance, s.SocialInsuranceTotal,
             s.TaxableAmount, s.IncomeTax, s.YearEndAdjustment, s.ResidentTax, s.OtherDeduction, s.TotalDeduction, s.NetPay, s.AdvancePayment,
-            s.ChildSupport,
         ];
 
         /// <summary>
