@@ -15,8 +15,8 @@
 | `yamada` | `Demo1029!` | 山田 太郎 | 本社管理者 |
 | `suzuki` | `Demo1029!` | 鈴木 花子 | 労務担当 |
 
-- ユーザーとパスワードは `StaffNavi/appsettings.json` の `Demo:Users` で変更できます。
-- **開発サーバに配置する前に、必ずパスワードを変更してください。**
+- 上のユーザーは、手元の開発（`dotnet run`、Development）用です（`appsettings.Development.json` の `Demo:Users`）。git の `appsettings.json` にはユーザーを書きません。
+- 本番では、サーバの `appsettings.Production.json`（git に入れない・デプロイで上書きされない）にユーザーとパスワードを書きます。保存先（`Storage:Provider`＝Json／MySql）と接続文字列（`ConnectionStrings:StaffNavi`）も同じファイルに書きます。
 
 ---
 
@@ -215,7 +215,7 @@ STEP2以降の検討用に、スタッフが働いた分の一部を給料日前
 
 ## 7. 公開期限
 
-`appsettings.json` の `Demo:ExpiresAt`（現在は **2026年12月31日 23:59:59**）を過ぎると、すべての画面に「デモ環境の公開は終了しました」と表示され、操作できなくなります。
+設定に `Demo:ExpiresAt` を書いた場合だけ、その日時を過ぎると（既定は書いていないので期限なし）、すべての画面に「デモ環境の公開は終了しました」と表示され、操作できなくなります。
 
 ```json
 "Demo": {
