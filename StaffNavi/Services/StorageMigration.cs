@@ -8,18 +8,22 @@ namespace StaffNavi.Services
     ///   ・移行元は Storage:DataDirectory の JSON、移行先は ConnectionStrings:StaffNavi の DB（Storage:Provider の値は問わない）
     ///   ・移行先が空でない場合は何もしない（二重登録を防ぐ）
     ///   ・移したあと、件数を移行元と比べて表示する
+    ///   ・--masters-only を付けると、マスタ・設定（最低賃金・社会保険料率・エリア設定・計算設定・前払いの設定）だけを移す
     /// </summary>
     public static class StorageMigration
     {
         public const string Command = "--migrate-json-to-mysql";
 
-        public static int Run(IServiceProvider services, StorageOptions storage, string? connectionString)
+        /// <summary>マスタ・設定だけを移す（取込データ・補正・前払い・操作ログ・受注は移さない）</summary>
+        public const string MastersOnly = "--masters-only";
+
+        public static int Run(IServiceProvider services, StorageOptions storage, string? connectionString, bool mastersOnly = false)
         {
             var source = new JsonLaborRepository(services.GetRequiredService<DataStore>());
             var target = new MySqlLaborRepository(connectionString ?? "");
             Console.WriteLine($"移行元：JSON（{storage.DataDirectory}）");
 
-            if (source.IsEmpty)
+            if (source.IsEmpty && !mastersOnly)
             {
                 Console.WriteLine("移行元にデータがありません。");
                 return 1;
@@ -36,6 +40,14 @@ namespace StaffNavi.Services
             target.SaveMinimumWages(source.GetMinimumWages());
             target.SaveInsuranceRates(source.GetInsuranceRates());
             target.SaveAreaMap(source.GetAreaMap());
+
+            if (mastersOnly)
+            {
+                target.MarkInitialized();
+                Console.WriteLine("マスタ・設定を移しました（最低賃金 {0:#,0}件・社会保険料率 {1}年度・エリア設定 {2}件・計算設定・前払いの設定）。",
+                    target.GetMinimumWages().Count, target.GetInsuranceRates().Count, target.GetAreaMap().Count);
+                return 0;
+            }
             target.SaveOrders(source.GetOrders());
 
             // 取込（取込の順に登録する。スタッフは最新のスタッフ取込が「現在のスタッフ」になる）

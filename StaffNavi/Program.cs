@@ -64,7 +64,7 @@ var app = builder.Build();
 // JSON のデータを MySQL に移す（dotnet StaffNavi.dll --migrate-json-to-mysql）。移したら終了する
 if (args.Contains(StorageMigration.Command))
 {
-    return StorageMigration.Run(app.Services, storage, builder.Configuration.GetConnectionString("StaffNavi"));
+    return StorageMigration.Run(app.Services, storage, builder.Configuration.GetConnectionString("StaffNavi"), args.Contains(StorageMigration.MastersOnly));
 }
 
 app.Services.GetRequiredService<DemoSeeder>().EnsureSeeded();
