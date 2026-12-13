@@ -1,0 +1,67 @@
+@page
+@inject LaborRepository Repo
+@inject LaborService Labor
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "Order";
+    var orders = Repo.GetOrders().OrderBy(o => o.OrderNo).ToList();
+    var no = HttpContext.Request.Query["order"].ToString();
+    var o = orders.FirstOrDefault(x => x.OrderNo == no) ?? orders.First();
+    var idx = orders.IndexOf(o);
+    var view = Labor.GetMonth(null);
+    var count = view?.Staff.Count(s => s.Sheets.Any(sh => sh.Order.OrderNo == o.OrderNo)) ?? 0;
+    var breakMin = o.ShiftEnd - o.ShiftStart - o.StandardMinutes;
+    string Hm(int m) => $"{m / 60}時間{(m % 60 > 0 ? m % 60 + "分" : "")}";
+}
+
+<div class="sn-win">
+    <div class="sn-titlebar"><span>受注データ登録 [最終更新日時 2026/10/20 14:14:21 最終更新担当者 マネージャー]</span><span class="sn-x">✕</span></div>
+    <div class="sn-toolbar">
+        <form method="get" class="d-flex align-items-center gap-1">
+            <fieldset class="sn-group mb-0 py-1"><legend>受注番号</legend><input class="sn-in w6" name="order" value="@o.OrderNo" /><button class="sn-btn mini">Go</button></fieldset>
+        </form>
+        <span class="me-2 small">総数<br />@(orders.Count)件</span>
+        <a class="sn-tb nav" href="?order=@orders[0].OrderNo">|◀</a><a class="sn-tb nav" href="?order=@orders[Math.Max(0, idx - 1)].OrderNo">◀</a><a class="sn-tb nav" href="?order=@orders[Math.Min(orders.Count - 1, idx + 1)].OrderNo">▶</a><a class="sn-tb nav" href="?order=@orders[^1].OrderNo">▶|</a>
+        <span class="sn-tb" data-sn-save>@Icons.Svg("plus", 16)新規</span><span class="sn-tb" data-sn-save>@Icons.Svg("file", 16)コピー</span><span class="sn-tb">@Icons.Svg("clock", 16)延長</span><span class="sn-tb" data-sn-save>@Icons.Svg("undo", 16)削除</span><span class="sn-tb">@Icons.Svg("list", 16)一覧</span>
+        <a class="sn-tb" href="/SnMasters/Assign?order=@o.OrderNo" style="text-decoration: none">@Icons.Svg("users", 16)引当者</a>
+        <span class="sn-tb">@Icons.Svg("printer", 16)派遣契</span><span class="sn-tb">@Icons.Svg("printer", 16)受注</span>
+    </div>
+    <div class="sn-body">
+        <div class="sn-row"><span class="sn-lbl w8">事業所:</span><select class="sn-in w8" disabled><option>本社</option></select><span class="ms-3">担当者:</span><select class="sn-in w8"><option>マネージャー</option></select><label class="sn-chk ms-3"><input type="checkbox" />承認</label></div>
+        <div class="sn-row"><span class="sn-lbl w8 sn-req">登録日:</span><input class="sn-in w8" value="2026/04/01" /><span>締結日:</span><input class="sn-in w8" value="2026/04/01" /><span>受注区分:</span><select class="sn-in w5"><option>請負</option></select><span>要因:</span><select class="sn-in w5"><option>新規</option></select></div>
+        <div class="sn-row"><span class="sn-lbl w8 sn-req">受注番号:</span><input class="sn-in w8" value="@o.OrderNo" /><button class="sn-btn mini" type="button">再取得</button><span>受注名称:</span><input class="sn-in w20" value="@o.Name" /></div>
+        <div class="sn-row"><span class="sn-lbl w8 sn-req">クライアント番号:</span><input class="sn-in w5" value="" /><button class="sn-btn mini" type="button">…</button><input class="sn-in w20" value="@o.Client" readonly /></div>
+        <div class="sn-row sn-calc" style="display: inline-flex; padding: 1px 4px"><span class="sn-lbl w8 sn-req">就業先:</span><select class="sn-in w20"><option>0001 : @o.Workplace</option></select><span class="ms-2 small text-muted">@o.Address</span></div>
+        <div class="sn-row"><span class="sn-lbl w8 sn-req">業務内容1:</span><textarea class="sn-in w20" rows="2">@o.JobDescription</textarea></div>
+        <div class="sn-row"><span class="sn-lbl w8">業務内容2:</span><input class="sn-in w20" value="@o.ShiftName" /></div>
+        <div class="sn-row"><span class="sn-lbl w8 sn-req">就業期間:</span><input class="sn-in w8" value="2026/04/01" />〜<input class="sn-in w8" value="2027/03/31" /><span class="ms-3 sn-req">契約人数:</span><input class="sn-in w3 num" value="@count" />人</div>
+        <div class="sn-row"><span class="sn-lbl w8">就業日:</span><input class="sn-in w12" value="シフトによる" /><span>休日:</span><input class="sn-in w12" value="シフトによる（4週4休以上）" /><button class="sn-btn mini" type="button">…</button></div>
+        <fieldset class="sn-group mt-2 sn-calc">
+            <legend>就業時間</legend>
+            <table class="sn-grid" style="width: auto; background: transparent">
+                <thead><tr><th></th><th>項目名</th><th>就業時間帯</th><th>実働時間</th><th>休憩時間1</th><th>休憩時間2〜4</th></tr></thead>
+                <tbody>
+                    <tr><td>1</td><td><input class="sn-in w8" value="@(o.ShiftName != "" ? o.ShiftName : "基本")" /></td><td><input class="sn-in w4" value="@Fmt.Clock(o.ShiftStart)" />〜<input class="sn-in w4" value="@Fmt.Clock(o.ShiftEnd)" /></td><td><input class="sn-in w6" value="@Hm(o.StandardMinutes)" /></td><td><input class="sn-in w8" value="@(breakMin > 0 ? Hm(breakMin) : "なし")" /></td><td><input class="sn-in w8" /></td></tr>
+                    <tr><td><input type="checkbox" /> 2</td><td><input class="sn-in w8" /></td><td><input class="sn-in w4" value="00:00" />〜<input class="sn-in w4" value="00:00" /></td><td><input class="sn-in w6" /></td><td><input class="sn-in w8" /></td><td><input class="sn-in w8" /></td></tr>
+                </tbody>
+            </table>
+        </fieldset>
+        <div class="sn-row"><span class="sn-lbl w8">時間外勤務:</span><input class="sn-in w20" value="1日4時間迄、1箇月45時間迄、1年間で360時間迄" /><span>休日勤務:</span><input class="sn-in w16" value="4週当たり法定休日内の1日迄" /><button class="sn-btn mini" type="button">…</button></div>
+        <div class="sn-tabs mt-2" data-sn-tabs>
+            <span class="sn-tab active">派遣料金</span><span class="sn-tab dim">調整額</span><span class="sn-tab dim">メモ</span><span class="sn-tab dim">時間外割増</span><span class="sn-tab dim">契約</span><span class="sn-tab dim">抵触日</span><span class="sn-tab dim">ファイルリンク</span>
+        </div>
+        <div class="sn-tabpanel">
+            <div class="sn-row"><span class="sn-req">形態:</span><select class="sn-in w4"><option>時給</option></select><span class="ms-3">交通費:</span><select class="sn-in w8"><option>請求不可</option></select></div>
+            <fieldset class="sn-group mt-1">
+                <legend>単価（請求）</legend>
+                <div class="sn-row">基本:<input class="sn-in w5 num" value="" />円/時　普通残:<input class="sn-in w5 num" value="" />円/時　深夜:<input class="sn-in w5 num" value="" />円/時　深夜残:<input class="sn-in w5 num" value="" />円/時　休出:<input class="sn-in w5 num" value="" />円/時 <button class="sn-btn" type="button">時間外単価計算</button></div>
+            </fieldset>
+            <div class="small text-muted">派遣料金タブはクライアントへの請求単価です。スタッフに支払う単価は「引当者登録」の給与単価で設定します（請求は本システムの対象外のため空欄）。</div>
+        </div>
+    </div>
+    <div class="sn-foot"><a class="sn-btn d-inline-flex align-items-center me-auto" href="/SnMasters/Assign?order=@o.OrderNo" style="text-decoration: none">引当者登録へ（支払単価）</a><button class="sn-btn" type="button" data-sn-save>更新</button><button class="sn-btn" type="button">取消</button></div>
+</div>
+
+@section Notes {
+    <div class="small text-muted mt-2">表示している受注（SS・勤務帯）はデモ用の架空データです。就業時間（所定労働時間）を超えた時間を普通残・深夜残として計算します。</div>
+}

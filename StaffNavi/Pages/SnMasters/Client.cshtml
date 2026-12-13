@@ -1,0 +1,102 @@
+@page
+@inject LaborRepository Repo
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "Client";
+    var orders = Repo.GetOrders();
+    var clients = orders.Select(o => o.Client).Where(c => c != "").Distinct().Order().ToList();
+    var selected = HttpContext.Request.Query["c"].ToString();
+    if (!clients.Contains(selected)) { selected = clients.FirstOrDefault() ?? ""; }
+    var no = clients.IndexOf(selected) + 1;
+    var sites = orders.Where(o => o.Client == selected).GroupBy(o => o.Workplace).Select(g => g.First()).OrderBy(o => o.Workplace).ToList();
+    var first = sites.FirstOrDefault();
+}
+
+<div class="sn-win">
+    <div class="sn-titlebar"><span>クライアントマスタ登録 [最終更新日時 2026/10/01 13:07:04 最終更新担当者 マネージャー]</span><span class="sn-x">✕</span></div>
+    <div class="sn-body">
+        <div class="sn-cols">
+            <div class="sn-left" style="width: 250px">
+                <fieldset class="sn-group">
+                    <legend>検索</legend>
+                    <div class="sn-row"><label class="sn-chk"><input type="radio" name="cs" checked />クライアント番号</label><input class="sn-in w5" /><button class="sn-btn mini" type="button">Go</button></div>
+                    <div class="sn-row"><label class="sn-chk"><input type="radio" name="cs" />クライアント名</label><input class="sn-in w8" /></div>
+                </fieldset>
+                <div>クライアント一覧</div>
+                <div class="sn-scroll" style="height: 460px">
+                    <table class="sn-grid sn-list">
+                        <thead><tr><th>*番号</th><th>名称</th></tr></thead>
+                        <tbody>
+                            @for (var i = 0; i < clients.Count; i++)
+                            {
+                                <tr class="@(clients[i] == selected ? "sel" : "")"><td>@(i + 1)</td><td><a href="?c=@Uri.EscapeDataString(clients[i])">@clients[i]</a></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="sn-right">
+                <div class="sn-toolbar mb-2" style="border: 1px solid #d4d4d4">
+                    <span class="sn-tb nav">|◀</span><span class="sn-tb nav">◀</span><span class="sn-tb nav">▶</span><span class="sn-tb nav">▶|</span>
+                    <span class="sn-tb" data-sn-save>@Icons.Svg("plus", 16)新規</span><span class="sn-tb" data-sn-save>@Icons.Svg("file", 16)コピー</span><span class="sn-tb" data-sn-save>✕<br />削除</span>
+                    <span class="sn-tb">@Icons.Svg("send", 16)一括</span><span class="sn-tb">@Icons.Svg("phone", 16)連絡</span><span class="sn-tb">@Icons.Svg("printer", 16)基本契</span><span class="sn-tb">@Icons.Svg("search", 16)検索</span>
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <fieldset class="sn-group" style="flex: 1 1 360px">
+                        <legend>基本項目</legend>
+                        <div class="sn-row"><span class="sn-lbl w8">事業所:</span><select class="sn-in w8" disabled><option>本社</option></select><label class="sn-chk ms-2"><input type="checkbox" />グループ企業</label></div>
+                        <div class="sn-row"><span class="sn-lbl w8">クライアント区分:</span><select class="sn-in w8"><option>請負</option></select><span class="ms-2">業種:</span><select class="sn-in w8"><option>小売業</option></select></div>
+                        <div class="sn-row"><span class="sn-lbl w8 sn-req">クライアント番号:</span><input class="sn-in w5" value="@no" /><button class="sn-btn mini" type="button">再取得</button><span class="ms-2">担当者:</span><select class="sn-in w8"><option>マネージャー</option></select></div>
+                        <div class="sn-row"><span class="sn-lbl w8 sn-req">クライアント名:</span><input class="sn-in w20" value="@selected" /></div>
+                        <div class="sn-row"><span class="sn-lbl w8">(カナ):</span><input class="sn-in w20" value="" /></div>
+                        <div class="sn-row"><span class="sn-lbl w8">郵便番号:</span><input class="sn-in w5" value="000-0000" /><button class="sn-btn mini" type="button">検索</button><button class="sn-btn mini" type="button">逆検索</button></div>
+                        <div class="sn-row"><span class="sn-lbl w8">所在地:</span><input class="sn-in w20" value="（本社所在地）" /></div>
+                        <div class="sn-row"><span class="sn-lbl w8">電話:</span><input class="sn-in w8" value="" /><span>FAX:</span><input class="sn-in w8" value="" /></div>
+                    </fieldset>
+                    <fieldset class="sn-group" style="flex: 0 1 260px">
+                        <legend>支払条件等</legend>
+                        <div class="sn-row"><span class="sn-lbl w8">請求計算:</span><select class="sn-in w6"><option>切り捨て</option></select></div>
+                        <div class="sn-row"><span class="sn-lbl w8">締日:</span><select class="sn-in w4"><option>月末</option></select></div>
+                        <div class="sn-row"><span class="sn-lbl w8">支払日:</span><select class="sn-in w4"><option>翌月</option></select><select class="sn-in w4"><option>月末</option></select></div>
+                        <div class="small text-muted">（請求用の項目。労務資料では使いません）</div>
+                    </fieldset>
+                </div>
+                <div class="sn-tabs mt-1">
+                    <span class="sn-tab dim">窓口担当者</span><span class="sn-tab dim">請求先</span><span class="sn-tab dim">就業先</span><span class="sn-tab active">就業先事業所</span><span class="sn-tab dim">組織単位</span><span class="sn-tab dim">メモ</span>
+                </div>
+                <div class="sn-tabpanel">
+                    <div class="sn-row mb-1"><button class="sn-btn" type="button" data-sn-save>新規</button><button class="sn-btn" type="button" data-sn-save>編集</button><button class="sn-btn" type="button" data-sn-save>削除</button></div>
+                    <div class="sn-scroll" style="max-height: 200px">
+                        <table class="sn-grid">
+                            <thead><tr><th>番号</th><th>事業所名</th><th class="sn-calc">所在地</th><th>抵触日</th></tr></thead>
+                            <tbody>
+                                @for (var i = 0; i < sites.Count; i++)
+                                {
+                                    <tr class="@(i == 0 ? "sel" : "")"><td class="num">@(i + 1)</td><td>@sites[i].Workplace</td><td>@sites[i].Address</td><td></td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (first != null)
+                    {
+                        <fieldset class="sn-group white mt-2" style="max-width: 420px">
+                            <legend>事業所登録（新規・編集で開く画面 P165）</legend>
+                            <div class="sn-row"><span class="sn-lbl w8 sn-req">事業所番号:</span><input class="sn-in w3" value="1" /></div>
+                            <div class="sn-row"><span class="sn-lbl w8 sn-req">事業所名:</span><input class="sn-in w16" value="@first.Workplace" /></div>
+                            <div class="sn-row"><span class="sn-lbl w8"></span><label class="sn-chk"><input type="checkbox" checked />事業所名を契約書と台帳に出力する</label></div>
+                            <div class="sn-row"><span class="sn-lbl w8">抵触日:</span><input class="sn-in w8" /></div>
+                            <div class="sn-row"><label class="sn-chk"><input type="checkbox" checked />所在地を登録する</label></div>
+                            <div class="sn-row"><span class="sn-lbl w8">郵便番号:</span><input class="sn-in w5" value="" /><button class="sn-btn mini" type="button">検索</button></div>
+                            <div class="sn-row sn-calc"><span class="sn-lbl w8">所在地:</span><input class="sn-in w20" value="@first.Address" /></div>
+                        </fieldset>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="sn-foot"><button class="sn-btn" type="button" data-sn-save>更新</button><button class="sn-btn" type="button">取消</button></div>
+</div>
+
+@section Notes {
+    <div class="small text-muted mt-2">就業先事業所の所在地から都道府県を判定し、その都道府県の最低賃金で単価を確認します。表示しているクライアント・SSはデモ用の架空データです。</div>
+}

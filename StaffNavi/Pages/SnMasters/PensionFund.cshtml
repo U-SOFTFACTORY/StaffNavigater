@@ -1,0 +1,42 @@
+@page
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "PensionFund";
+}
+
+<div class="sn-win narrow">
+    <div class="sn-titlebar"><span>厚生年金基金マスタ</span><span class="sn-x">✕</span></div>
+    <div class="sn-toolbar">
+        <span>適用開始日:</span><select class="sn-in w8"><option></option></select>
+        <span class="ms-auto">適用開始日追加日:</span><input class="sn-in w8" readonly />
+        <button class="sn-btn" type="button" data-sn-save>OK</button>
+    </div>
+    <div class="sn-body">
+        <div class="sn-cols">
+            <div class="sn-right">
+                <div class="sn-scroll" style="height: 300px">
+                    <table class="sn-grid">
+                        <thead>
+                            <tr><th>等級</th><th colspan="2">報酬月額</th><th colspan="2">厚生年金保険料</th><th colspan="2">厚生年金基金保険料</th></tr>
+                            <tr><th class="key">級</th><th>以上</th><th>未満</th><th>被保険者</th><th>事業主</th><th>被保険者</th><th>事業主</th></tr>
+                        </thead>
+                        <tbody>
+                            @for (var g = 1; g <= 10; g++)
+                            {
+                                <tr><td class="num">@g</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="d-flex flex-column gap-1">
+                <button class="sn-btn" type="button" data-sn-save>追加</button>
+                <button class="sn-btn" type="button" data-sn-save>削除</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Notes {
+    <div class="small text-muted mt-2">基本マスタ「保険料」タブの「厚生年金基金：加入」がオフの場合は使いません。ディーラウンド様が基金に加入しているかを打合せで確認します（加入していなければ作成不要）。</div>
+}

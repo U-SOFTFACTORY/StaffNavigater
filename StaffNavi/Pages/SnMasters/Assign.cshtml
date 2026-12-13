@@ -1,0 +1,162 @@
+@page
+@inject LaborRepository Repo
+@inject LaborService Labor
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "Assign";
+    var s = Repo.GetSettings();
+    var orders = Repo.GetOrders().OrderBy(o => o.OrderNo).ToList();
+    var o = orders.FirstOrDefault(x => x.OrderNo == HttpContext.Request.Query["order"].ToString()) ?? orders.First();
+    var view = Labor.GetMonth(null);
+    var assigned = view?.Staff.Where(sm => sm.Sheets.Any(sh => sh.Order.OrderNo == o.OrderNo)).Select(sm => sm.Staff).ToList() ?? [];
+    var st = assigned.FirstOrDefault(x => x.EmployeeNo == HttpContext.Request.Query["no"].ToString()) ?? assigned.FirstOrDefault();
+    var w = o.HourlyWage;
+    // 時間外単価＝基本×基本マスタの掛率（給与単価計算時端数：切り上げ）
+    decimal Up(decimal v) => Math.Ceiling(v);
+    var ot = Up(w * s.OvertimeRate);
+    var night = Up(w * (1 + s.NightRate));
+    var nightOt = Up(w * (s.OvertimeRate + s.NightRate));
+    var holiday = Up(w * s.HolidayRate);
+    string Ins(bool v) => v ? "加入済" : "資格なし";
+}
+
+<div class="sn-win">
+    <div class="sn-titlebar"><span>引当者登録 : @o.OrderNo - @o.Name [最終更新日時 2026/10/20 09:58:25 最終更新担当者 マネージャー]</span><span class="sn-x">✕</span></div>
+    <div class="sn-body">
+        <div class="sn-cols">
+            <div class="sn-left" style="width: 190px">
+                <div>引当スタッフ一覧 @(st != null ? assigned.IndexOf(st) + 1 : 0)/@assigned.Count</div>
+                <div class="sn-scroll" style="height: 520px">
+                    <table class="sn-grid sn-list">
+                        <thead><tr><th>*スタッフ</th><th>氏名</th></tr></thead>
+                        <tbody>
+                            @foreach (var a in assigned)
+                            {
+                                <tr class="@(a == st ? "sel" : "")"><td>@a.EmployeeNo</td><td><a href="?order=@o.OrderNo&no=@a.EmployeeNo">@a.Name</a></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <form method="get" class="mt-2">
+                    <div class="small">受注の切替</div>
+                    <select class="sn-in wfull" name="order" onchange="this.form.submit()">
+                        @foreach (var x in orders)
+                        {
+                            <option value="@x.OrderNo" selected="@(x == o)">@x.OrderNo @x.Workplace @x.ShiftName</option>
+                        }
+                    </select>
+                </form>
+            </div>
+            <div class="sn-right">
+                <div class="sn-toolbar mb-2" style="border: 1px solid #d4d4d4">
+                    <span class="sn-tb nav">|◀</span><span class="sn-tb nav">◀</span><span class="sn-tb nav">▶</span><span class="sn-tb nav">▶|</span>
+                    <span class="sn-tb" data-sn-save>@Icons.Svg("plus", 16)新規</span><span class="sn-tb" data-sn-save>@Icons.Svg("file", 16)コピー</span><span class="sn-tb" data-sn-save>@Icons.Svg("undo", 16)削除</span>
+                    <span class="sn-tb">@Icons.Svg("printer", 16)雇用契</span><span class="sn-tb">@Icons.Svg("send", 16)通知書</span><span class="sn-tb">@Icons.Svg("alert", 16)苦情</span>
+                </div>
+                @if (st == null)
+                {
+                    <div class="text-muted p-3">この受注に引当されているスタッフはいません（最新月）。</div>
+                }
+                else
+                {
+                    <fieldset class="sn-group">
+                        <legend>基本データ</legend>
+                        <div class="d-flex gap-3 flex-wrap">
+                            <div style="flex: 1 1 380px">
+                                <div class="sn-row"><span class="sn-lbl w8 sn-req">スタッフ番号:</span><input class="sn-in w6" value="@st.EmployeeNo" /><button class="sn-btn mini" type="button">…</button><a class="sn-btn mini d-inline-flex align-items-center" href="/SnMasters/Staff?no=@st.EmployeeNo" style="text-decoration: none">参照</a></div>
+                                <div class="sn-row"><span class="sn-lbl w8">氏名:</span><span>@st.Name</span><span class="ms-3">支払: 月1回</span></div>
+                                <div class="sn-row"><span class="sn-lbl w8 sn-req">派遣期間:</span><input class="sn-in w8" value="@(st.HireDate?.ToString("yyyy/MM/dd") ?? "2026/04/01")" />〜<input class="sn-in w8" value="2027/03/31" /></div>
+                                <div class="sn-row"><span class="sn-lbl w8"></span><label class="sn-chk"><input type="checkbox" checked />雇用期間:</label><select class="sn-in w4"><option>有期</option></select></div>
+                                <div class="sn-row mt-1">保険加入状況: 健康保険:@Ins(st.HealthInsured)　厚生年金:@Ins(st.PensionInsured)　雇用保険:@Ins(st.EmploymentInsured) <button class="sn-btn mini" type="button">再取得</button></div>
+                            </div>
+                            <fieldset class="sn-group sn-calc" style="flex: 0 0 230px">
+                                <legend>割増自動計算 <label class="sn-chk ms-1"><input type="checkbox" />割増例外</label></legend>
+                                <div class="sn-row">1日の所定労働時間:<input class="sn-in w4" value="@Fmt.Clock(o.StandardMinutes)" /></div>
+                                <div class="sn-row">年間所定労働日数:<input class="sn-in w3 num" value="0" />日</div>
+                            </fieldset>
+                        </div>
+                    </fieldset>
+                    <div data-sn-tabs>
+                        <div class="sn-tabs">
+                            <a class="sn-tab active" href="#" data-sn-tab="price">給与単価</a>
+                            <span class="sn-tab dim">交通費</span><span class="sn-tab dim">課税</span><span class="sn-tab dim">非課税</span><span class="sn-tab dim">控除</span><span class="sn-tab dim">雇用契約書</span><span class="sn-tab dim">パートタイム</span><span class="sn-tab dim">請求調整</span>
+                            <a class="sn-tab" href="#" data-sn-tab="ot">時間外割増</a>
+                        </div>
+                        <div class="sn-tabpanel">
+                            <div class="sn-tabpane active" data-sn-pane="price">
+                                <div class="sn-row"><span class="sn-req">形態:</span><select class="sn-in w4"><option>時給</option></select><span class="ms-3">基準時間:</span><input class="sn-in w4" value="00:00" />〜<input class="sn-in w4" value="00:00" /><button class="sn-btn ms-2" type="button">時間外単価計算</button></div>
+                                <div class="d-flex gap-4 flex-wrap mt-2">
+                                    <table class="sn-grid sn-calc" style="width: auto">
+                                        <thead><tr><th></th><th>支払</th><th>請求</th></tr></thead>
+                                        <tbody>
+                                            <tr><td>基本:</td><td><input class="sn-in w5 num" value="@Fmt.Yen(w)" />円/時</td><td class="text-muted">-</td></tr>
+                                            <tr><td>普通残:</td><td><input class="sn-in w5 num" value="@Fmt.Yen(ot)" />円/時</td><td class="text-muted">-</td></tr>
+                                            <tr><td>深夜:</td><td><input class="sn-in w5 num" value="@Fmt.Yen(night)" />円/時</td><td class="text-muted">-</td></tr>
+                                            <tr><td>深夜残:</td><td><input class="sn-in w5 num" value="@Fmt.Yen(nightOt)" />円/時</td><td class="text-muted">-</td></tr>
+                                            <tr><td>休出:</td><td><input class="sn-in w5 num" value="@Fmt.Yen(holiday)" />円/時</td><td class="text-muted">-</td></tr>
+                                        </tbody>
+                                    </table>
+                                    <table class="sn-grid" style="width: auto">
+                                        <thead><tr><th></th><th>支払</th></tr></thead>
+                                        <tbody>
+                                            <tr><td>休日深夜:</td><td><input class="sn-in w5 num" value="0" />円/時</td></tr>
+                                            <tr><td>時間外3:</td><td><input class="sn-in w5 num" value="0" />円/時</td></tr>
+                                            <tr><td>時間外4:</td><td><input class="sn-in w5 num" value="0" />円/時</td></tr>
+                                            <tr><td>遅早控除(−):</td><td><input class="sn-in w5 num" value="0" />円/時</td></tr>
+                                            <tr><td>欠勤控除(−):</td><td><input class="sn-in w5 num" value="0" />円/日</td></tr>
+                                        </tbody>
+                                    </table>
+                                    <table class="sn-grid sn-calc" style="width: auto">
+                                        <tbody>
+                                            <tr><td>有給計算方法:</td><td>通常の賃金 <button class="sn-btn mini" type="button">再取得</button></td></tr>
+                                            <tr><td>有給手当:</td><td><input class="sn-in w5 num" value="@Fmt.Yen(w * o.StandardMinutes / 60)" />円/日</td></tr>
+                                            <tr><td>有給手当:</td><td><input class="sn-in w5 num" value="@Fmt.Yen(w)" />円/時</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="small text-muted mt-2">
+                                    「時間外単価計算」で、基本の単価に基本マスタ「単価」タブの掛率（普通残 @((s.OvertimeRate * 100).ToString("0"))%・深夜 @(((1 + s.NightRate) * 100).ToString("0"))%・深夜残 @(((s.OvertimeRate + s.NightRate) * 100).ToString("0"))%・休出 @((s.HolidayRate * 100).ToString("0"))%）をかけ、給与単価計算時端数（切り上げ）で1円未満を処理した値を入れます。請求単価は本システムでは扱いません。
+                                </div>
+                            </div>
+                            <div class="sn-tabpane" data-sn-pane="ot">
+                                <div class="d-flex gap-4 flex-wrap sn-calc p-1">
+                                    <div>
+                                        <div class="sn-sub">[時間外労働45h〜60h]</div>
+                                        <label class="sn-chk"><input type="checkbox" />45h〜60hの割増単価を使用する</label>
+                                        <div class="sn-row">掛け率:<input class="sn-in w3 num" value="0" disabled />%</div>
+                                        <div class="sn-row">単価:<input class="sn-in w5 num" value="0" disabled />円/時<button class="sn-btn mini" type="button" disabled>計算</button></div>
+                                        <div class="sn-sub mt-2">[時間外労働60h〜]</div>
+                                        <label class="sn-chk"><input type="checkbox" checked />60h〜の割増単価を使用する</label>
+                                        <div class="sn-row">掛け率:<input class="sn-in w3 num" value="@(((s.Over60Rate - s.OvertimeRate) * 100).ToString("0"))" />%</div>
+                                        <div class="sn-row">単価:<input class="sn-in w5 num" value="@Fmt.Yen(Up(w * (s.Over60Rate - s.OvertimeRate)))" />円/時<button class="sn-btn mini" type="button">計算</button></div>
+                                    </div>
+                                    <div>
+                                        <div class="sn-sub">[時間外集計単位]</div>
+                                        <select class="sn-in w8"><option>スタッフ単位</option><option>受注単位</option></select>
+                                    </div>
+                                    <div>
+                                        <div class="sn-sub">[時間外集計対象単価]</div>
+                                        @foreach (var (n, on) in new[] { ("基本", false), ("普通残", true), ("深夜", false), ("深夜残", true), ("休出", false), ("休日深夜", false), ("時間外3", false), ("時間外4", false) })
+                                        {
+                                            <div><label class="sn-chk"><input type="checkbox" checked="@on" />@n</label></div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-2">引当メモ(給与・請求データ登録画面に表示されます)</div>
+                    <textarea class="sn-in wfull" rows="2"></textarea>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="sn-foot"><button class="sn-btn" type="button" data-sn-save>更新</button><button class="sn-btn" type="button">取消</button></div>
+</div>
+
+@section Notes {
+    <div class="small text-muted mt-2">
+        タイムシートの時間（基本・普通残・深夜・深夜残・休出）に、この画面の「支払」の単価をかけて賃金を計算します。
+        月の時間外が60時間を超えた分は、時間外割増タブの単価を上乗せします。
+    </div>
+}

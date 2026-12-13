@@ -1,0 +1,59 @@
+@page
+@inject LaborRepository Repo
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "ChildSupport";
+    var all = Repo.GetInsuranceRates().OrderByDescending(r => r.FiscalYear).ToList();
+}
+
+<div class="panel">
+    <div class="panel-title">
+        <h2>子ども・子育て支援金率</h2>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-sn-save>@Icons.Svg("plus", 14) 次の年度を追加</button>
+    </div>
+    <div class="table-wrap">
+        <table class="table table-app table-sm">
+            <thead><tr><th>年度</th><th>適用開始（保険料の月）</th><th class="num">支援金率（労使合計）</th><th class="num">被保険者</th><th class="num">事業主</th><th>控除のしかた</th></tr></thead>
+            <tbody>
+                @foreach (var r in all)
+                {
+                    var on = r.ChildSupportRate > 0;
+                    <tr>
+                        <td class="fw-bold">@(r.FiscalYear)年度</td>
+                        <td>@(on ? $"{r.FiscalYear}年4月分から" : "（制度開始前）")</td>
+                        <td class="num"><div class="input-group input-group-sm" style="width: 120px; margin-left: auto"><input class="form-control text-end" value="@((r.ChildSupportRate * 100).ToString("0.###"))" disabled="@(!on)" /><span class="input-group-text">%</span></div></td>
+                        <td class="num">@(on ? (r.ChildSupportRate * 50).ToString("0.####") + "%" : "-")</td>
+                        <td class="num">@(on ? (r.ChildSupportRate * 50).ToString("0.####") + "%" : "-")</td>
+                        <td class="small">
+                            <select class="form-select form-select-sm" disabled="@(!on)">
+                                <option>健康保険料と別の項目で控除する</option>
+                                <option>健康保険料に含めて控除する</option>
+                            </select>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="d-flex gap-2 align-items-center mt-3">
+        <button class="btn btn-primary px-4" type="button" data-sn-save>@Icons.Svg("check", 16) 保存</button>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-title"><h2>計算</h2></div>
+    <div class="calc-formula">健康保険（支援金を含む・被保険者負担）＝ 標準報酬月額（健康保険の等級）×（健康保険料率 ＋ 支援金率）÷ 2　（50銭以下切り捨て、50銭超切り上げ）</div>
+    <div class="small mt-2">健康保険の被保険者全員（年齢・介護保険の有無にかかわらず）が対象です。2026年4月分の保険料から（翌月徴収なら5月支給の給与から）控除します。</div>
+</div>
+
+<div class="note-box">
+    @Icons.Svg("help", 18)
+    <div>
+        <b>控除のしかた（2026/12/10 ご回答）：</b>介護保険と同じく、健康保険料に合算して控除します。賃金台帳・CSVでは「健康保険」に含めて表示し、支援金だけの行・列は設けません（スタッフナビゲーターの賃金台帳CSVと同じ61項目）。
+    </div>
+</div>
+
+@section Notes {
+    <div class="mt-2"><partial name="_AreaSummary" model="@("支援金率は全国一律のため、エリアで金額は変わりません。")" /></div>
+    <div class="small text-muted mt-2">子ども・子育て支援金は2026年度から健康保険料と合わせて徴収される新しい制度です。料率は年度ごとに変わるため、本システムでは独立したマスタとして用意しています（控除は健康保険料に合算）。</div>
+}

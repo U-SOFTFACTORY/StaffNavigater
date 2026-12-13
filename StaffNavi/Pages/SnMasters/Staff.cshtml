@@ -1,0 +1,159 @@
+@page
+@inject LaborRepository Repo
+@inject LaborService Labor
+@{
+    Layout = "_SnLayout";
+    ViewData["SnKey"] = "Staff";
+    var staff = Repo.GetStaff().OrderBy(s => s.EmployeeNo.Length).ThenBy(s => s.EmployeeNo).ToList();
+    var no = HttpContext.Request.Query["no"].ToString();
+    var st = staff.FirstOrDefault(s => s.EmployeeNo == no) ?? staff.FirstOrDefault(s => s.HealthInsured) ?? staff.First();
+    var idx = staff.IndexOf(st);
+    var settings = Repo.GetSettings();
+    var view = Labor.GetMonth(null);
+    var sheets = view?.Staff.FirstOrDefault(s => s.Staff.EmployeeNo == st.EmployeeNo)?.Sheets ?? [];
+    var today = DateOnly.FromDateTime(Clock.Now.DateTime);
+    var age = st.AgeAt(today);
+    var names = st.Name.Split(' ', '　');
+    var kanas = st.Kana.Split(' ', '　');
+    var pref = st.InsurancePrefecture != "" ? st.InsurancePrefecture : settings.DefaultInsurancePrefecture;
+    string Status(bool insured) => insured ? "加入済" : "資格なし";
+    var acquired = st.HireDate?.ToString("yyyy/MM/dd") ?? "";
+}
+
+<div class="sn-win">
+    <div class="sn-titlebar"><span>スタッフ登録 [最終更新日時 2026/11/02 11:24:17 最終更新担当者 マネージャー]</span><span class="sn-x">✕</span></div>
+    <div class="sn-toolbar">
+        <form method="get" class="d-flex align-items-center gap-1">
+            <fieldset class="sn-group mb-0 py-1"><legend>スタッフ番号</legend><input class="sn-in w6" name="no" value="@st.EmployeeNo" /><button class="sn-btn mini">Go</button></fieldset>
+        </form>
+        <span class="me-2 small">総数<br />@(staff.Count)人</span>
+        <a class="sn-tb nav" href="?no=@staff[0].EmployeeNo">|◀</a><a class="sn-tb nav" href="?no=@staff[Math.Max(0, idx - 1)].EmployeeNo">◀</a><a class="sn-tb nav" href="?no=@staff[Math.Min(staff.Count - 1, idx + 1)].EmployeeNo">▶</a><a class="sn-tb nav" href="?no=@staff[^1].EmployeeNo">▶|</a>
+        <span class="sn-tb" data-sn-save>@Icons.Svg("plus", 16)新規</span><span class="sn-tb" data-sn-save>@Icons.Svg("undo", 16)削除</span>
+        <span class="sn-tb">@Icons.Svg("trend", 16)実績</span><span class="sn-tb">@Icons.Svg("phone", 16)連絡</span><span class="sn-tb">@Icons.Svg("calendar", 16)有給</span><span class="sn-tb">@Icons.Svg("printer", 16)略歴書</span><span class="sn-tb">@Icons.Svg("printer", 16)画面</span><span class="sn-tb">@Icons.Svg("ledger", 16)等級</span>
+    </div>
+    <div class="sn-body">
+        <div class="sn-cols">
+            <div class="sn-left" style="width: 340px">
+                <div class="sn-row"><span class="sn-lbl w6">検索対象:</span><label class="sn-chk"><input type="checkbox" checked />対象とする</label></div>
+                <div class="sn-row"><span class="sn-lbl w6">事業所:</span><select class="sn-in w10" disabled><option>本社</option></select></div>
+                <div class="sn-row"><span class="sn-lbl w6">区分:</span><select class="sn-in w12"><option>@st.Category</option></select></div>
+                <div class="sn-row"><span class="sn-lbl w6">担当者:</span><select class="sn-in w10"><option>マネージャー</option></select></div>
+                <div class="sn-row"><span class="sn-lbl w6 sn-req">登録日:</span><input class="sn-in w8" value="@acquired" /></div>
+                <div class="sn-row"><span class="sn-lbl w6 sn-req">番号:</span><input class="sn-in w6" value="@st.EmployeeNo" /><button class="sn-btn mini" type="button">再取得</button></div>
+                <div class="sn-row"><span class="sn-lbl w6 sn-req">氏名(漢字):</span><input class="sn-in w6" value="@names.ElementAtOrDefault(0)" /><input class="sn-in w6" value="@names.ElementAtOrDefault(1)" /></div>
+                <div class="sn-row"><span class="sn-lbl w6 sn-req">氏名(カナ):</span><input class="sn-in w6" value="@kanas.ElementAtOrDefault(0)" /><input class="sn-in w6" value="@kanas.ElementAtOrDefault(1)" /></div>
+                <div class="sn-row"><span class="sn-lbl w6 sn-req">性別:</span><select class="sn-in w3"><option>@(st.Gender != "" ? st.Gender : "男")</option></select><label class="sn-chk"><input type="checkbox" />配偶者有</label><label class="sn-chk"><input type="checkbox" />子供有</label></div>
+                <div class="sn-row sn-calc"><span class="sn-lbl w6 sn-req">生年月日:</span><input class="sn-in w8" value="@st.BirthDate?.ToString("yyyy/MM/dd")" /><span>@(age != null ? age + "歳" : "")</span></div>
+                <div class="sn-row"><span class="sn-lbl w6 sn-req">郵便番号:</span><input class="sn-in w5" value="000-0000" /><button class="sn-btn mini" type="button">検索</button></div>
+                <div class="sn-row"><span class="sn-lbl w6 sn-req">住所:</span><input class="sn-in w16" value="（デモのため省略）" /></div>
+                <div class="sn-row"><span class="sn-lbl w6 sn-req">電話番号:</span><input class="sn-in w8" value="" /></div>
+                <div class="sn-row"><span class="sn-lbl w6">携帯電話:</span><input class="sn-in w8" value="" /></div>
+                <div class="sn-row"><span class="sn-lbl w6">メールアドレス:</span><input class="sn-in w12" value="" /></div>
+                <div class="sn-row sn-calc"><span class="sn-lbl w6">入社日:</span><input class="sn-in w8" value="@acquired" /><label class="sn-chk"><input type="checkbox" checked="@st.Retired" />退職日:</label><input class="sn-in w8" value="@st.RetireDate?.ToString("yyyy/MM/dd")" disabled="@(!st.Retired)" /></div>
+                <div class="small text-muted mt-1">（沿線・最寄駅・緊急連絡先・顔写真は省略）</div>
+            </div>
+            <div class="sn-right" data-sn-tabs>
+                <div class="sn-tabs">
+                    <span class="sn-tab dim">業務・資格</span>
+                    <a class="sn-tab active" href="#" data-sn-tab="pay">給与</a>
+                    <a class="sn-tab" href="#" data-sn-tab="ins">保険</a>
+                    <span class="sn-tab dim">家族</span>
+                    <a class="sn-tab" href="#" data-sn-tab="tax">税</a>
+                    <span class="sn-tab dim">外国人</span><span class="sn-tab dim">期限</span><span class="sn-tab dim">希望・健診</span><span class="sn-tab dim">契約</span><span class="sn-tab dim">メモ</span>
+                </div>
+                <div class="sn-tabpanel">
+                    @* ===== 給与タブ（P201） ===== *@
+                    <div class="sn-tabpane active" data-sn-pane="pay">
+                        <fieldset class="sn-group sn-calc">
+                            <legend>給与締日・支払日</legend>
+                            <div class="sn-row"><span class="sn-lbl w6">支払形態:</span><select class="sn-in w5"><option>月1回</option><option>月2回</option></select></div>
+                            <div class="sn-row"><span class="sn-lbl w6">締日1:</span><select class="sn-in w4"><option>末</option></select>日<span class="sn-lbl ms-4">締日2:</span><select class="sn-in w4" disabled><option></option></select>日</div>
+                            <div class="sn-row"><span class="sn-lbl w6">支払日1:</span><select class="sn-in w4"><option>翌月</option></select><select class="sn-in w4"><option>@settings.PayDayOfMonth</option></select>日<span class="sn-lbl ms-2">支払日2:</span><select class="sn-in w4" disabled><option>当月</option></select><select class="sn-in w3" disabled><option></option></select>日</div>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>振込元／振込先情報</legend>
+                            <div class="sn-row"><span class="sn-lbl w6">振込元:</span><select class="sn-in w16"><option>1:サンプル銀行 本店</option></select></div>
+                            <div class="sn-row"><span class="sn-lbl w6">支払先:</span><label class="sn-chk"><input type="radio" name="pt" checked />銀行</label><label class="sn-chk"><input type="radio" name="pt" />手渡</label></div>
+                            <div class="sn-row"><span class="sn-lbl w6">口座番号:</span><input class="sn-in w4" value="****" />-<input class="sn-in w3" value="***" />-<select class="sn-in w4"><option>普通</option></select>-<input class="sn-in w5" value="*******" /></div>
+                            <div class="small text-muted">（口座情報は給与振込データを作る場合のみ。本システムでは持たない想定）</div>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>有給休暇</legend>
+                            <div class="sn-row"><span class="sn-lbl w6">付与:</span><input class="sn-in w3 num" value="10.0" />日<span class="sn-lbl ms-3">使用:</span><input class="sn-in w3 num" value="2.0" />日</div>
+                            <div class="sn-row"><span class="sn-lbl w6">直近付与日:</span><input class="sn-in w8" value="" /></div>
+                            <div class="sn-row sn-calc"><span class="sn-lbl w6">時間有給:</span>1日<input class="sn-in w3 num" value="@st.PaidLeaveHoursPerDay.ToString("0.#")" />時間</div>
+                            <div class="sn-row sn-calc"><span class="sn-lbl w6">計算方法:</span><select class="sn-in w8"><option>通常の賃金</option><option>平均賃金</option></select><span class="ms-2">判定基準:</span><label class="sn-chk"><input type="radio" name="jb" checked />実績</label><label class="sn-chk"><input type="radio" name="jb" />契約</label></div>
+                        </fieldset>
+                    </div>
+
+                    @* ===== 保険タブ（P206） ===== *@
+                    <div class="sn-tabpane" data-sn-pane="ins">
+                        <fieldset class="sn-group sn-calc">
+                            <legend>保険情報</legend>
+                            <div class="sn-row"><button class="sn-btn" type="button">社保履歴</button><button class="sn-btn" type="button">固定的賃金の変動履歴</button></div>
+                            <div class="sn-row">健康保険:<select class="sn-in w5"><option>@Status(st.HealthInsured)</option></select>厚生年金:<select class="sn-in w5"><option>@Status(st.PensionInsured)</option></select>雇用保険:<select class="sn-in w5"><option>@Status(st.EmploymentInsured)</option></select></div>
+                            <div class="sn-row">雇用形態:<select class="sn-in w8"><option>@(st.EmploymentForm != "" ? st.EmploymentForm : "一般")</option></select></div>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>健康保険</legend>
+                            <div class="sn-row sn-calc"><span class="sn-lbl w6">等級:</span><select class="sn-in w3"><option>@(st.HealthInsured ? st.HealthGrade.ToString() : "")</option></select>等級<span class="ms-1 text-muted">（標準報酬月額 @(st.HealthInsured ? Fmt.Yen(StandardRemuneration.Health(st.HealthGrade)) + "円" : "-")）</span></div>
+                            <div class="sn-row"><span class="sn-lbl w6">取得日:</span><input class="sn-in w8 sn-calc" value="@(st.HealthInsured ? acquired : "")" /><span class="ms-2">喪失日:</span><input class="sn-in w8 sn-calc" value="" /></div>
+                            <div class="sn-row"><span class="sn-lbl w6">保険料率:</span><select class="sn-in w6 sn-calc"><option>@pref.TrimEnd('都', '府', '県')</option></select><label class="sn-chk sn-calc"><input type="checkbox" checked="@(!st.CareInsured)" />介護保険非対象</label></div>
+                            <div class="sn-row"><span class="sn-lbl w6">未加入理由:</span><select class="sn-in w20"><option>@(st.HealthInsured ? "" : "1週間の所定労働時間が正社員の4分の3未満のため")</option></select></div>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>厚生年金</legend>
+                            <div class="sn-row sn-calc"><span class="sn-lbl w6">等級:</span><select class="sn-in w3"><option>@(st.PensionInsured ? st.PensionGrade.ToString() : "")</option></select>等級<span class="ms-1 text-muted">（標準報酬月額 @(st.PensionInsured ? Fmt.Yen(StandardRemuneration.Pension(st.PensionGrade)) + "円" : "-")）</span></div>
+                            <div class="sn-row"><span class="sn-lbl w6">取得日:</span><input class="sn-in w8 sn-calc" value="@(st.PensionInsured ? acquired : "")" /><span class="ms-2">喪失日:</span><input class="sn-in w8 sn-calc" value="" /></div>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>雇用保険</legend>
+                            <div class="sn-row"><span class="sn-lbl w6">被保険者番号:</span><input class="sn-in w10" value="" /></div>
+                            <div class="sn-row"><span class="sn-lbl w6">取得日:</span><input class="sn-in w8 sn-calc" value="@(st.EmploymentInsured ? acquired : "")" /><span class="ms-2">喪失日:</span><input class="sn-in w8 sn-calc" value="" /></div>
+                        </fieldset>
+                        <div class="small text-muted">（Navi電子申請の被保険者氏名は省略）</div>
+                    </div>
+
+                    @* ===== 税タブ（P237） ===== *@
+                    <div class="sn-tabpane" data-sn-pane="tax">
+                        <fieldset class="sn-group">
+                            <legend>住民税</legend>
+                            <div class="sn-row sn-calc"><span>住民税区分:</span><select class="sn-in w6"><option>@(st.ResidentTax > 0 ? "特別徴収" : "普通徴収")</option></select></div>
+                            <div class="sn-row sn-calc">6月分:<input class="sn-in w6 num" value="@Fmt.Yen(st.ResidentTax)" />円　7月以降:<input class="sn-in w6 num" value="@Fmt.Yen(st.ResidentTax)" />円</div>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>所得税</legend>
+                            <div class="sn-row sn-calc">税区分:<select class="sn-in w4"><option>@(st.TaxCategory != "" ? st.TaxCategory : "甲欄")</option></select><input class="sn-in w16" value="" /></div>
+                            <div class="sn-row sn-calc">扶養親族等の数:<input class="sn-in w3 num" value="@st.Dependents" />人 <span class="sn-note-mark">SNでは家族タブの登録から算出</span></div>
+                        </fieldset>
+                        <fieldset class="sn-group">
+                            <legend>他住所</legend>
+                            <div class="sn-row"><label class="sn-chk"><input type="checkbox" />住民税納付先として使用</label></div>
+                        </fieldset>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="sn-tabs mt-2"><span class="sn-tab active">派遣先情報</span><span class="sn-tab dim">他社 派遣先情報</span></div>
+        <div class="sn-tabpanel p-0">
+            <table class="sn-grid">
+                <thead><tr><th></th><th>受注番号</th><th>受注名称</th><th>派遣期間</th><th>クライアント名</th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < sheets.Count; i++)
+                    {
+                        <tr><td class="num">@(i + 1)</td><td><a href="/SnMasters/Assign?order=@sheets[i].Order.OrderNo&no=@st.EmployeeNo">@sheets[i].Order.OrderNo</a></td><td>@sheets[i].Order.Name</td><td></td><td>@sheets[i].Order.Client</td></tr>
+                    }
+                    @if (sheets.Count == 0) { <tr><td colspan="5" class="text-muted">（最新月の就業なし）</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="sn-foot"><button class="sn-btn" type="button" data-sn-save>更新</button><button class="sn-btn" type="button">取消</button></div>
+</div>
+
+@section Notes {
+    <div class="small text-muted mt-2">
+        グレーのタブ（業務・資格・家族・外国人など）は労務資料の作成に使わないため作成しません。表示しているスタッフはデモ用の架空データです。
+        スタッフナビゲーターと二重入力になるため、運用（どちらで登録するか）を打合せで確認します。
+    </div>
+}
