@@ -7,7 +7,7 @@ namespace StaffNavi.Services
     /// デモ用ダミーデータの生成。先方から提供された実データの「形式・構造」（受注ごとのタイムシート、SSの勤務帯、掛け持ち、
     /// 夜勤の日またぎ、スタッフ区分、社会保険の等級など）をまねた架空のデータで、実在の人物・企業とは関係ありません。
     /// </summary>
-    public class DemoSeeder(LaborRepository repo, CsvImportService importer, LaborService labor, AdvanceService advance)
+    public class DemoSeeder(LaborRepository repo, CsvImportService importer, LaborService labor, AdvanceService advance, StorageOptions storage, ILogger<DemoSeeder> logger)
     {
         public const string AdminName = "山田 太郎";
         public const string StaffUserName = "鈴木 花子";
@@ -510,8 +510,29 @@ namespace StaffNavi.Services
 
         public static byte[] SampleStaffCsv() => ToShiftJis(StaffCsv(CreateStaff()));
 
+        /// <summary>設定画面の「デモデータを初期化」を使えるか（MySQL の本番データでは使えない）</summary>
+        public bool CanReset => storage.UseDemoData;
+
         public void EnsureSeeded()
         {
+            if (!storage.UseDemoData)
+            {
+                // 本番（デモデータを使わない設定）では、既存のデータを消したり作り直したりしない
+                if (!repo.IsEmpty && repo.StoredVersion != LaborRepository.DataVersion)
+                {
+                    logger.LogWarning("保存データの形式のバージョン（{Stored}）がアプリ（{Current}）と違います。", repo.StoredVersion, LaborRepository.DataVersion);
+                }
+                return;
+            }
+            if (repo is MySqlLaborRepository)
+            {
+                // MySQL でデモデータを使う場合は、空のときだけ作る（形式が違っても消さない）
+                if (repo.IsEmpty)
+                {
+                    Seed();
+                }
+                return;
+            }
             if (!repo.IsInitialized)
             {
                 // 形式の古いデータが残っている場合も作り直す
@@ -522,6 +543,10 @@ namespace StaffNavi.Services
 
         public void Reset(string user)
         {
+            if (!CanReset)
+            {
+                throw new InvalidOperationException("デモデータを使わない設定のため、初期化できません。");
+            }
             repo.Clear();
             Seed();
             repo.AddLog(user, "設定", "デモデータを初期状態に戻しました");

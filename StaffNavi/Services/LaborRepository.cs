@@ -2,8 +2,83 @@ using StaffNavi.Models;
 
 namespace StaffNavi.Services
 {
-    /// <summary>労務資料作成支援システムのデータ保存先（JSON）</summary>
-    public class LaborRepository(DataStore store)
+    /// <summary>
+    /// 労務資料作成支援システムのデータ保存先。
+    /// 保存先は設定「Storage:Provider」で切り替える（Json＝App_Data の JSON ファイル（デモ）／MySql＝MariaDB・MySQL）。
+    /// 画面・計算はこのクラスだけを使い、保存先の違いを意識しない。
+    /// </summary>
+    public abstract class LaborRepository
+    {
+        /// <summary>保存データの形式のバージョン（形式を変えたら上げる。JSON のデモデータは古い形式なら起動時に作り直す）</summary>
+        public const int DataVersion = 5;
+
+        /// <summary>操作ログの表示件数（JSON では残す件数も同じ）</summary>
+        protected const int MaxLogs = 3000;
+
+        /// <summary>保存先の名前（画面・ログの表示用）</summary>
+        public abstract string ProviderName { get; }
+
+        /// <summary>データが1件もないか（初回起動の判定）</summary>
+        public abstract bool IsEmpty { get; }
+
+        /// <summary>保存されているデータの形式のバージョン（未設定は 0）</summary>
+        public abstract int StoredVersion { get; }
+
+        public bool IsInitialized => !IsEmpty && StoredVersion == DataVersion;
+
+        public abstract void MarkInitialized();
+
+        public abstract List<WorkOrder> GetOrders();
+        public abstract void SaveOrders(List<WorkOrder> orders);
+
+        /// <summary>現在のスタッフ（最新のスタッフ取込の内容）</summary>
+        public abstract List<StaffMember> GetStaff();
+
+        public abstract List<ImportBatch> GetBatches();
+        public ImportBatch? GetBatch(string id) => GetBatches().FirstOrDefault(b => b.Id == id);
+        public abstract BatchData GetBatchData(string id);
+        public abstract void AddBatch(ImportBatch batch, BatchData data);
+
+        public abstract List<Correction> GetCorrections();
+        public abstract void AddCorrection(Correction correction);
+        public abstract bool RevokeCorrection(string id, string user, string reason, DateTimeOffset at);
+
+        /// <summary>操作ログ（古い順。最新 MaxLogs 件）</summary>
+        public abstract List<OperationLog> GetLogs();
+        public abstract void AddLog(string user, string category, string message, DateTimeOffset? at = null);
+
+        public abstract LaborSettings GetSettings();
+        public abstract void SaveSettings(LaborSettings settings);
+
+        public abstract PendingImport? GetPending(string token);
+        public abstract void SavePending(PendingImport pending);
+        public abstract void DeletePending(string token);
+
+        public abstract List<AdvanceRequest> GetAdvances();
+        public abstract void UpdateAdvances(Action<List<AdvanceRequest>> mutate);
+        public abstract AdvanceSettings GetAdvanceSettings();
+        public abstract void SaveAdvanceSettings(AdvanceSettings settings);
+
+        public abstract List<MinimumWage> GetMinimumWages();
+        public abstract void SaveMinimumWages(List<MinimumWage> list);
+        public abstract List<InsuranceRates> GetInsuranceRates();
+        public abstract void SaveInsuranceRates(List<InsuranceRates> list);
+
+        /// <summary>エリア設定（都道府県 → エリア名）</summary>
+        public abstract Dictionary<string, string> GetAreaMap();
+        public abstract void SaveAreaMap(Dictionary<string, string> map);
+
+        public abstract List<WageAdjustment> GetWageAdjustments();
+        public abstract void UpdateWageAdjustments(Action<List<WageAdjustment>> mutate);
+
+        /// <summary>全データを消す（デモデータの初期化用）</summary>
+        public abstract void Clear();
+
+        protected static bool IsPendingToken(string token) => Guid.TryParseExact(token, "N", out _);
+    }
+
+    /// <summary>JSONファイルによる保存先（デモ用。App_Data に保存）</summary>
+    public class JsonLaborRepository(DataStore store) : LaborRepository
     {
         private const string StaffFile = "staff.json";
         private const string BatchesFile = "batches.json";
@@ -19,27 +94,25 @@ namespace StaffNavi.Services
         private const string AreaMapFile = "master-areas.json";
         private const string WageAdjustmentsFile = "wage-adjustments.json";
 
-        /// <summary>保存データの形式のバージョン（形式を変えたら上げる。古い形式のデータは起動時に作り直す）</summary>
-        public const int DataVersion = 5;
-        private const int MaxLogs = 3000;
+        public override string ProviderName => "JSON";
 
-        public bool IsInitialized => store.Exists(BatchesFile) && store.Read(VersionFile, () => 0) == DataVersion;
+        public override bool IsEmpty => !store.Exists(BatchesFile);
 
-        public void MarkInitialized() => store.Write(VersionFile, DataVersion);
+        public override int StoredVersion => store.Read(VersionFile, () => 0);
 
-        public List<WorkOrder> GetOrders() => store.Read(OrdersFile, () => new List<WorkOrder>());
+        public override void MarkInitialized() => store.Write(VersionFile, DataVersion);
 
-        public void SaveOrders(List<WorkOrder> orders) => store.Write(OrdersFile, orders);
+        public override List<WorkOrder> GetOrders() => store.Read(OrdersFile, () => new List<WorkOrder>());
 
-        public List<StaffMember> GetStaff() => store.Read(StaffFile, () => new List<StaffMember>());
+        public override void SaveOrders(List<WorkOrder> orders) => store.Write(OrdersFile, orders);
 
-        public List<ImportBatch> GetBatches() => store.Read(BatchesFile, () => new List<ImportBatch>());
+        public override List<StaffMember> GetStaff() => store.Read(StaffFile, () => new List<StaffMember>());
 
-        public ImportBatch? GetBatch(string id) => GetBatches().FirstOrDefault(b => b.Id == id);
+        public override List<ImportBatch> GetBatches() => store.Read(BatchesFile, () => new List<ImportBatch>());
 
-        public BatchData GetBatchData(string id) => store.Read($"batches/{SafeId(id)}.json", () => new BatchData());
+        public override BatchData GetBatchData(string id) => store.Read($"batches/{SafeId(id)}.json", () => new BatchData());
 
-        public void AddBatch(ImportBatch batch, BatchData data)
+        public override void AddBatch(ImportBatch batch, BatchData data)
         {
             store.Write($"batches/{SafeId(batch.Id)}.json", data);
             store.Update(BatchesFile, () => new List<ImportBatch>(), list => list.Add(batch));
@@ -49,12 +122,12 @@ namespace StaffNavi.Services
             }
         }
 
-        public List<Correction> GetCorrections() => store.Read(CorrectionsFile, () => new List<Correction>());
+        public override List<Correction> GetCorrections() => store.Read(CorrectionsFile, () => new List<Correction>());
 
-        public void AddCorrection(Correction correction) =>
+        public override void AddCorrection(Correction correction) =>
             store.Update(CorrectionsFile, () => new List<Correction>(), list => list.Add(correction));
 
-        public bool RevokeCorrection(string id, string user, string reason, DateTimeOffset at)
+        public override bool RevokeCorrection(string id, string user, string reason, DateTimeOffset at)
         {
             var found = false;
             store.Update(CorrectionsFile, () => new List<Correction>(), list =>
@@ -72,9 +145,9 @@ namespace StaffNavi.Services
             return found;
         }
 
-        public List<OperationLog> GetLogs() => store.Read(LogsFile, () => new List<OperationLog>());
+        public override List<OperationLog> GetLogs() => store.Read(LogsFile, () => new List<OperationLog>());
 
-        public void AddLog(string user, string category, string message, DateTimeOffset? at = null) =>
+        public override void AddLog(string user, string category, string message, DateTimeOffset? at = null) =>
             store.Update(LogsFile, () => new List<OperationLog>(), list =>
             {
                 list.Add(new OperationLog { At = at ?? Clock.Now, User = user, Category = category, Message = message });
@@ -84,49 +157,48 @@ namespace StaffNavi.Services
                 }
             });
 
-        public LaborSettings GetSettings() => store.Read(SettingsFile, () => new LaborSettings());
+        public override LaborSettings GetSettings() => store.Read(SettingsFile, () => new LaborSettings());
 
-        public void SaveSettings(LaborSettings settings) => store.Write(SettingsFile, settings);
+        public override void SaveSettings(LaborSettings settings) => store.Write(SettingsFile, settings);
 
-        public PendingImport? GetPending(string token) =>
-            Guid.TryParseExact(token, "N", out _) ? store.Read<PendingImport?>($"pending/{token}.json", () => null) : null;
+        public override PendingImport? GetPending(string token) =>
+            IsPendingToken(token) ? store.Read<PendingImport?>($"pending/{token}.json", () => null) : null;
 
-        public void SavePending(PendingImport pending) => store.Write($"pending/{pending.Token}.json", pending);
+        public override void SavePending(PendingImport pending) => store.Write($"pending/{pending.Token}.json", pending);
 
-        public void DeletePending(string token)
+        public override void DeletePending(string token)
         {
-            if (Guid.TryParseExact(token, "N", out _))
+            if (IsPendingToken(token))
             {
                 store.Delete($"pending/{token}.json");
             }
         }
 
-        public List<AdvanceRequest> GetAdvances() => store.Read(AdvancesFile, () => new List<AdvanceRequest>());
+        public override List<AdvanceRequest> GetAdvances() => store.Read(AdvancesFile, () => new List<AdvanceRequest>());
 
-        public void UpdateAdvances(Action<List<AdvanceRequest>> mutate) => store.Update(AdvancesFile, () => new List<AdvanceRequest>(), mutate);
+        public override void UpdateAdvances(Action<List<AdvanceRequest>> mutate) => store.Update(AdvancesFile, () => new List<AdvanceRequest>(), mutate);
 
-        public AdvanceSettings GetAdvanceSettings() => store.Read(AdvanceSettingsFile, () => new AdvanceSettings());
+        public override AdvanceSettings GetAdvanceSettings() => store.Read(AdvanceSettingsFile, () => new AdvanceSettings());
 
-        public void SaveAdvanceSettings(AdvanceSettings settings) => store.Write(AdvanceSettingsFile, settings);
+        public override void SaveAdvanceSettings(AdvanceSettings settings) => store.Write(AdvanceSettingsFile, settings);
 
-        public List<MinimumWage> GetMinimumWages() => store.Read(MinimumWagesFile, MasterData.CreateMinimumWages);
+        public override List<MinimumWage> GetMinimumWages() => store.Read(MinimumWagesFile, MasterData.CreateMinimumWages);
 
-        public void SaveMinimumWages(List<MinimumWage> list) => store.Write(MinimumWagesFile, list);
+        public override void SaveMinimumWages(List<MinimumWage> list) => store.Write(MinimumWagesFile, list);
 
-        public List<InsuranceRates> GetInsuranceRates() => store.Read(InsuranceRatesFile, MasterData.CreateInsuranceRates);
+        public override List<InsuranceRates> GetInsuranceRates() => store.Read(InsuranceRatesFile, MasterData.CreateInsuranceRates);
 
-        public void SaveInsuranceRates(List<InsuranceRates> list) => store.Write(InsuranceRatesFile, list);
+        public override void SaveInsuranceRates(List<InsuranceRates> list) => store.Write(InsuranceRatesFile, list);
 
-        /// <summary>エリア設定（都道府県 → エリア名）</summary>
-        public Dictionary<string, string> GetAreaMap() => store.Read(AreaMapFile, MasterData.CreateAreaMap);
+        public override Dictionary<string, string> GetAreaMap() => store.Read(AreaMapFile, MasterData.CreateAreaMap);
 
-        public void SaveAreaMap(Dictionary<string, string> map) => store.Write(AreaMapFile, map);
+        public override void SaveAreaMap(Dictionary<string, string> map) => store.Write(AreaMapFile, map);
 
-        public List<WageAdjustment> GetWageAdjustments() => store.Read(WageAdjustmentsFile, () => new List<WageAdjustment>());
+        public override List<WageAdjustment> GetWageAdjustments() => store.Read(WageAdjustmentsFile, () => new List<WageAdjustment>());
 
-        public void UpdateWageAdjustments(Action<List<WageAdjustment>> mutate) => store.Update(WageAdjustmentsFile, () => new List<WageAdjustment>(), mutate);
+        public override void UpdateWageAdjustments(Action<List<WageAdjustment>> mutate) => store.Update(WageAdjustmentsFile, () => new List<WageAdjustment>(), mutate);
 
-        public void Clear() => store.Clear();
+        public override void Clear() => store.Clear();
 
         private static string SafeId(string id) =>
             id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-') ? id : throw new ArgumentException("不正なIDです。", nameof(id));

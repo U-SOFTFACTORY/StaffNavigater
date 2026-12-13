@@ -72,6 +72,8 @@ namespace StaffNavi.Pages.Settings
         public SettingsInput Input { get; set; } = new();
         /// <summary>最低賃金をスタッフの支部で判定する設定か（切替は最低賃金・エリア設定マスタ）</summary>
         public bool MinWageByBranch { get; private set; }
+        /// <summary>「デモデータを初期化」を表示するか（本番データでは出さない）</summary>
+        public bool CanResetDemo => seeder.CanReset;
 
         public List<WorkOrder> Orders { get; private set; } = [];
         public MasterSet Masters { get; private set; } = new([], []);
@@ -105,6 +107,11 @@ namespace StaffNavi.Pages.Settings
 
         public IActionResult OnPostReset()
         {
+            if (!seeder.CanReset)
+            {
+                TempData["Error"] = "本番データのため、初期化はできません。";
+                return RedirectToPage();
+            }
             seeder.Reset(User.Identity?.Name ?? "");
             TempData["Message"] = "デモデータを初期状態に戻しました。";
             return RedirectToPage();

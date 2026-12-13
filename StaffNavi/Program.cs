@@ -13,8 +13,18 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo"));
+// 保存先（Storage:Provider）：Json＝App_Data の JSON ファイル（デモ）／MySql＝MariaDB・MySQL（接続文字列 ConnectionStrings:StaffNavi）
+var storage = builder.Configuration.GetSection("Storage").Get<StorageOptions>() ?? new StorageOptions();
+builder.Services.AddSingleton(storage);
 builder.Services.AddSingleton<DataStore>();
-builder.Services.AddSingleton<LaborRepository>();
+if (storage.IsMySql)
+{
+    builder.Services.AddSingleton<LaborRepository>(_ => new MySqlLaborRepository(builder.Configuration.GetConnectionString("StaffNavi") ?? ""));
+}
+else
+{
+    builder.Services.AddSingleton<LaborRepository, JsonLaborRepository>();
+}
 builder.Services.AddSingleton<LaborService>();
 builder.Services.AddSingleton<CsvImportService>();
 builder.Services.AddSingleton<AdvanceService>();
@@ -50,6 +60,12 @@ builder.Services.AddRazorPages(options =>
 });
 
 var app = builder.Build();
+
+// JSON のデータを MySQL に移す（dotnet StaffNavi.dll --migrate-json-to-mysql）。移したら終了する
+if (args.Contains(StorageMigration.Command))
+{
+    return StorageMigration.Run(app.Services, storage, builder.Configuration.GetConnectionString("StaffNavi"));
+}
 
 app.Services.GetRequiredService<DemoSeeder>().EnsureSeeded();
 
@@ -94,3 +110,4 @@ app.MapRazorPages()
    .WithStaticAssets();
 
 app.Run();
+return 0;
