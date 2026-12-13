@@ -1,10 +1,8 @@
 namespace StaffNavi.Services
 {
+    /// <summary>設定「Demo」：管理者（Demo:Users）。名前は作りの都合で Demo のまま（設定ファイルの互換のため）</summary>
     public class DemoOptions
     {
-        /// <summary>デモ環境の公開期限。これを過ぎると全画面が公開終了表示になる。</summary>
-        public DateTimeOffset? ExpiresAt { get; set; }
-
         public List<DemoUser> Users { get; set; } = [];
     }
 

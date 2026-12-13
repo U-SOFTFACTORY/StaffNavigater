@@ -405,7 +405,7 @@ namespace StaffNavi.Models
     /// <summary>計算設定（本システムでの賃金計算に使う。保険料率・最低賃金はマスタの値を使う）</summary>
     public class LaborSettings
     {
-        public string CompanyName { get; set; } = "株式会社サンプルエナジー";
+        public string CompanyName { get; set; } = "";
         /// <summary>給与の支払日（締日は末日、支払いは翌月のこの日。土日の場合は直前の平日）</summary>
         public int PayDayOfMonth { get; set; } = 25;
 

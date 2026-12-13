@@ -1,14 +1,10 @@
 @using Microsoft.Extensions.Options
 @using System.Security.Claims
 @inject LaborService Labor
-@inject AdvanceService Advance
-@inject IOptionsMonitor<DemoOptions> Demo
 @{
     var nav = ViewData["Nav"] as string ?? "";
     var latest = Labor.GetMonth(null);
     var alertCount = latest?.WarningCount ?? 0;
-    var advancePending = Advance.PendingCount();
-    var expiresAt = Demo.CurrentValue.ExpiresAt;
     var role = User.FindFirstValue(ClaimTypes.Role);
     var isAdmin = User.HasClaim(UserService.AdminClaim, "1");
     (string Key, string Page, string Icon, string Label)[] menu =
@@ -19,7 +15,6 @@
         ("ledger", "/Ledger/Index", "ledger", "賃金台帳"),
         ("corrections", "/Corrections/Index", "history", "補正履歴"),
         ("output", "/Output/Index", "pdf", "提出資料出力"),
-        ("advance", "/Advance/Index", "wallet", "前払い"),
         ("logs", "/Logs/Index", "list", "操作ログ"),
     ];
 }
@@ -81,40 +76,24 @@
                         {
                             <span class="side-badge">@alertCount</span>
                         }
-                        @if (item.Key == "advance" && advancePending > 0)
-                        {
-                            <span class="side-badge">@advancePending</span>
-                        }
                     </a>
                 }
             </nav>
             <div class="side-bottom">
-                <a class="side-link @(nav == "masters" ? "active" : "")" asp-page="/SnMasters/Index">@Icons.Svg("database")<span>マスタ管理</span></a>
+                <a class="side-link @(nav == "masters" ? "active" : "")" asp-page="/Masters/Index">@Icons.Svg("database")<span>マスタ</span></a>
                 <a class="side-link @(nav == "settings" ? "active" : "")" asp-page="/Settings/Index">@Icons.Svg("settings")<span>設定</span></a>
                 @if (isAdmin)
                 {
                     <a class="side-link @(nav == "users" ? "active" : "")" asp-page="/Users/Index">@Icons.Svg("user")<span>ユーザー管理</span></a>
                 }
-                <a class="side-link @(nav == "guide" ? "active" : "")" asp-page="/Guide">@Icons.Svg("help")<span>操作ガイド</span></a>
             </div>
         </aside>
         <div class="sidebar-backdrop" data-sidebar-close></div>
 
         <div class="main">
-            <div class="demo-banner">
-                デモ環境：表示されているデータはすべてダミーデータです。実際の個人情報は入力しないでください。
-                @if (expiresAt != null)
-                {
-                    <span class="ms-1">（公開期限 @expiresAt.Value.ToOffset(TimeSpan.FromHours(9)).ToString("yyyy/MM/dd")）</span>
-                }
-            </div>
-            @* マスタ管理の画面は、検索ボックスを右側のパネルに置き、上部ヘッダは出さない（スマホのメニューボタンのみ） *@
-            <header class="topbar @(nav == "masters" ? "d-lg-none" : "")">
+            <header class="topbar">
                 <button class="icon-btn d-lg-none" type="button" data-sidebar-open aria-label="メニュー">@Icons.Svg("list", 20)</button>
-                @if (nav != "masters")
-                {
-                    <partial name="_SearchBox" />
-                }
+                <partial name="_SearchBox" />
             </header>
             <main class="content">
                 @if (TempData["Message"] is string message)
@@ -134,7 +113,7 @@
                 @RenderBody()
             </main>
             <footer class="app-footer">
-                GS Manager 労務資料作成支援システム（デモ版） &copy; U-SOFTFACTORY
+                GS Manager 労務資料作成支援システム &copy; U-SOFTFACTORY
             </footer>
         </div>
     </div>

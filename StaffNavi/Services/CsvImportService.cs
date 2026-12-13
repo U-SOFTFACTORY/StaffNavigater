@@ -243,7 +243,7 @@ namespace StaffNavi.Services
                 }
                 if (errors.Count == 0 && !seen.Add((record.EmployeeNo, record.OrderNo, record.Date)))
                 {
-                    errors.Add($"同じスタッフ・受注・就業日の行が重複しています（{record.Date:yyyy/MM/dd}）。1日に複数の就業データ（就業データ番号2以降）はデモでは未対応です。");
+                    errors.Add($"同じスタッフ・受注・就業日の行が重複しています（{record.Date:yyyy/MM/dd}）。1日に複数の就業データ（就業データ番号2以降）は本システムでは未対応です。");
                 }
 
                 foreach (var error in errors.Where(e => e != ""))

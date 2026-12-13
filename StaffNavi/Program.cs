@@ -28,8 +28,6 @@ else
 }
 builder.Services.AddSingleton<LaborService>();
 builder.Services.AddSingleton<CsvImportService>();
-builder.Services.AddSingleton<AdvanceService>();
-builder.Services.AddSingleton<DemoSeeder>();
 builder.Services.AddSingleton<UserService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -39,7 +37,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.LogoutPath = "/Account/Logout";
         // 管理者以外がユーザー管理画面を開いたときは、トップへ戻す
         options.AccessDeniedPath = "/";
-        options.Cookie.Name = "StaffNavi.Demo";
+        options.Cookie.Name = "StaffNavi.Auth";
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
         // 停止したユーザー・設定から消した管理者は、ログイン中でも次の操作で締め出す
@@ -52,14 +50,6 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                 await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             }
         };
-    })
-    // スタッフ用アプリ（前払い申請）のログイン。管理画面とは別のCookieにする
-    .AddCookie(StaffNavi.Pages.App.AppPageModel.Scheme, options =>
-    {
-        options.LoginPath = "/App/Login";
-        options.Cookie.Name = "StaffNavi.App";
-        options.ExpireTimeSpan = TimeSpan.FromHours(12);
-        options.SlidingExpiration = true;
     });
 // ユーザー管理画面は、設定ファイル（Demo:Users）に書いた管理者だけが使える
 builder.Services.AddAuthorization(options =>
@@ -72,8 +62,6 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AuthorizeFolder("/Users", UserService.AdminPolicy);
     options.Conventions.AllowAnonymousToPage("/Account/Login");
     options.Conventions.AllowAnonymousToPage("/Error");
-    // スタッフ用アプリは管理画面のログインを使わず、AppPageModel でスタッフのログインを確認する
-    options.Conventions.AllowAnonymousToFolder("/App");
 });
 
 var app = builder.Build();
@@ -84,8 +72,6 @@ if (args.Contains(StorageMigration.Command))
     return StorageMigration.Run(app.Services, storage, builder.Configuration.GetConnectionString("StaffNavi"), args.Contains(StorageMigration.MastersOnly));
 }
 
-app.Services.GetRequiredService<DemoSeeder>().EnsureSeeded();
-
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
@@ -95,27 +81,6 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
-// 公開期限を過ぎたデモ環境は、すべての画面を公開終了表示にする
-app.Use(async (context, next) =>
-{
-    var expiresAt = context.RequestServices.GetRequiredService<IOptionsMonitor<DemoOptions>>().CurrentValue.ExpiresAt;
-    var path = context.Request.Path;
-    var isAsset = path.StartsWithSegments("/css") || path.StartsWithSegments("/lib") || path.StartsWithSegments("/favicon.ico");
-    if (expiresAt != null && Clock.Now > expiresAt && !isAsset)
-    {
-        context.Response.StatusCode = StatusCodes.Status410Gone;
-        context.Response.ContentType = "text/html; charset=utf-8";
-        await context.Response.WriteAsync(
-            "<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
-            "<title>公開終了</title><link rel=\"stylesheet\" href=\"/css/site.css\"></head><body class=\"auth-body\">" +
-            "<div class=\"auth-card text-center\"><h1 class=\"h5 mb-3\">デモ環境の公開は終了しました</h1>" +
-            "<p class=\"text-muted mb-0\">本デモ環境はお打ち合わせでのご確認用として一時的に公開していたものです。<br>ご確認いただき、ありがとうございました。</p>" +
-            "</div></body></html>");
-        return;
-    }
-    await next();
-});
 
 app.UseRouting();
 

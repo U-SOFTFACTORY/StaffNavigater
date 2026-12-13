@@ -64,7 +64,7 @@ namespace StaffNavi.Pages.Settings
         }
     }
 
-    public class IndexModel(LaborRepository repo, DemoSeeder seeder) : PageModel
+    public class IndexModel(LaborRepository repo) : PageModel
     {
         public static readonly int[] RoundingUnits = [1, 5, 10, 15, 30, 60];
 
@@ -72,8 +72,6 @@ namespace StaffNavi.Pages.Settings
         public SettingsInput Input { get; set; } = new();
         /// <summary>最低賃金をスタッフの支部で判定する設定か（切替は最低賃金・エリア設定マスタ）</summary>
         public bool MinWageByBranch { get; private set; }
-        /// <summary>「デモデータを初期化」を表示するか（本番データでは出さない）</summary>
-        public bool CanResetDemo => seeder.CanReset;
 
         public List<WorkOrder> Orders { get; private set; } = [];
         public MasterSet Masters { get; private set; } = new([], []);
@@ -102,18 +100,6 @@ namespace StaffNavi.Pages.Settings
             repo.AddLog(User.Identity?.Name ?? "", "設定", $"計算設定を変更しました（計算単位 {settings.RoundingUnit}分・{RoundingLabel(settings.RoundingMode)}・{TargetLabel(settings.RoundingTarget)}、" +
                 $"割増率 普通残{Input.OvertimePercent:0.#}%・60時間超{Input.Over60Percent:0.#}%・深夜{Input.NightPercent:0.#}%・休出{Input.HolidayPercent:0.#}%）");
             TempData["Message"] = "設定を保存しました。勤務表の賃金・賃金台帳は新しい設定で再計算されます。";
-            return RedirectToPage();
-        }
-
-        public IActionResult OnPostReset()
-        {
-            if (!seeder.CanReset)
-            {
-                TempData["Error"] = "本番データのため、初期化はできません。";
-                return RedirectToPage();
-            }
-            seeder.Reset(User.Identity?.Name ?? "");
-            TempData["Message"] = "デモデータを初期状態に戻しました。";
             return RedirectToPage();
         }
 

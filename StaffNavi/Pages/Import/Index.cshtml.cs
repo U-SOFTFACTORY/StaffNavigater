@@ -5,7 +5,7 @@ using StaffNavi.Services;
 
 namespace StaffNavi.Pages.Import
 {
-    public class IndexModel(LaborRepository repo, LaborService labor, CsvImportService importer, DemoSeeder seeder) : PageModel
+    public class IndexModel(LaborRepository repo, LaborService labor, CsvImportService importer) : PageModel
     {
         // スタッフ全データCSVは約1万人で13MBほどになるため、余裕をもって20MBまでとする
         private const long MaxFileSize = 20 * 1024 * 1024;
@@ -46,29 +46,5 @@ namespace StaffNavi.Pages.Import
             return RedirectToPage("/Import/Preview", new { token = pending.Token });
         }
 
-        /// <summary>
-        /// 賃金台帳CSVのサンプル（デモの架空スタッフ。本システムで計算した1年分を、スタッフナビゲーターの賃金台帳CSVと同じ61項目で出力）
-        /// </summary>
-        private FileContentResult SampleLedger()
-        {
-            var year = labor.GetYears().FirstOrDefault(y => y <= Clock.Now.Year, Clock.Now.Year);
-            var months = labor.GetLedgerBook(year, source: LedgerSource.Calculated)
-                .OrderBy(x => x.Key.PadLeft(8, '0'))
-                .SelectMany(x => x.Value.Where(c => c != null).Select(c => c!))
-                .ToList();
-            var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders };
-            rows.AddRange(months.Select(c => StaffNavigatorFormat.LedgerCsvRow(c)));
-            return File(StaffNavigatorFormat.ToShiftJis(CsvText.Write(rows)), "text/csv", $"賃金台帳_{year}_サンプル.csv");
-        }
-
-        public IActionResult OnGetSample(string kind) => kind switch
-        {
-            "staff" => File(DemoSeeder.SampleStaffCsv(), "text/csv", "staff 全データ_サンプル.csv"),
-            "payroll" => File(seeder.SamplePayrollCsv(), "text/csv", DemoSeeder.SamplePayrollFileName),
-            "conditions" => File(seeder.SampleConditionsCsv(), "text/csv", DemoSeeder.SampleConditionsFileName),
-            "insurance" => File(seeder.SampleInsuranceCsv(), "text/csv", DemoSeeder.SampleInsuranceFileName),
-            "ledger" => SampleLedger(),
-            _ => File(DemoSeeder.SampleTimesheetCsv(), "text/csv", DemoSeeder.SampleTimesheetFileName),
-        };
     }
 }

@@ -7,7 +7,7 @@ using StaffNavi.Services;
 
 namespace StaffNavi.Pages.Account
 {
-    public class LoginModel(UserService users, LaborRepository repo, StorageOptions storage) : PageModel
+    public class LoginModel(UserService users, LaborRepository repo) : PageModel
     {
         [BindProperty]
         public string LoginId { get; set; } = "";
@@ -19,9 +19,6 @@ namespace StaffNavi.Pages.Account
         public string? ReturnUrl { get; set; }
 
         public string? Error { get; set; }
-
-        /// <summary>デモ環境のときだけ「ダミーデータです」の注記を出す</summary>
-        public bool IsDemo => storage.UseDemoData;
 
         public void OnGet()
         {

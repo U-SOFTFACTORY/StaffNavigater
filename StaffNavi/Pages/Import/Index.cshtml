@@ -38,15 +38,6 @@
                 @Icons.Svg("help", 18)
                 <div>
                     この時点ではまだ登録されません。次の画面で、取込件数・エラー・要確認データを確認してから取込を確定します。
-                    <div class="mt-2">デモ用のサンプル（いただいた実データと同じ形式の架空データ）：</div>
-                    <ul class="mb-0 mt-1 ps-3">
-                        <li><a asp-page-handler="Sample" asp-route-kind="timesheet">@Icons.Svg("download", 14) @DemoSeeder.SampleTimesheetFileName</a>　<span class="text-muted">10月から始まったSSの受注（A勤・B勤）。取り込むと10月の勤務表に追加されます</span></li>
-                        <li><a asp-page-handler="Sample" asp-route-kind="payroll">@Icons.Svg("download", 14) @DemoSeeder.SamplePayrollFileName</a>　<span class="text-muted">10月就業分の給与計算書。取り込むと賃金台帳の11月が「試算」から「確定」になります</span></li>
-                        <li><a asp-page-handler="Sample" asp-route-kind="ledger">@Icons.Svg("download", 14) 賃金台帳_サンプル.csv</a>　<span class="text-muted">賃金台帳CSV（61項目・1年分）。取り込むと賃金台帳がこのCSVの値で作成されます</span></li>
-                        <li><a asp-page-handler="Sample" asp-route-kind="staff">@Icons.Svg("download", 14) staff 全データ_サンプル.csv</a>　<span class="text-muted">スタッフ全データ（202項目）</span></li>
-                        <li><a asp-page-handler="Sample" asp-route-kind="conditions">@Icons.Svg("download", 14) @DemoSeeder.SampleConditionsFileName</a>　<span class="text-muted">10月締めの入力結果一覧（単価・時間の端数処理）。横浜港北セルフSSの受注を含みます</span></li>
-                        <li><a asp-page-handler="Sample" asp-route-kind="insurance">@Icons.Svg("download", 14) @DemoSeeder.SampleInsuranceFileName</a>　<span class="text-muted">11月支給分の月別社会保険料一覧（ファイル名から支給月を判別します）</span></li>
-                    </ul>
                 </div>
             </div>
         </div>

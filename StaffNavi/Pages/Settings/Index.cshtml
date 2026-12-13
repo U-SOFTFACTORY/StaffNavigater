@@ -202,16 +202,4 @@
             </div>
         </div>
     </div>
-    @if (Model.CanResetDemo)
-    {
-    <div class="col-xl-4">
-        <div class="panel">
-            <div class="panel-title"><h2>デモデータ</h2></div>
-            <p class="small text-muted">取込データ・補正履歴・賃金の修正・前払い・操作ログ・設定・マスタをすべて削除し、デモ開始時の状態（2025年12月～2026年10月就業分のタイムシート、2026年1月～10月支給分の給与計算書を取込済み）に戻します。</p>
-            <form method="post" asp-page-handler="Reset" data-confirm="デモデータを初期状態に戻します。取込データ・補正履歴・賃金の修正・前払い・操作ログはすべて削除されます。よろしいですか？">
-                <button class="btn btn-outline-danger" type="submit">@Icons.Svg("undo", 16) デモデータを初期化</button>
-            </form>
-        </div>
-    </div>
-    }
 </div>
