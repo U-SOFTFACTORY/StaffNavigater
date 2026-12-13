@@ -1,14 +1,13 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Options;
+using System.Security.Claims;
 using StaffNavi.Services;
 
 namespace StaffNavi.Pages.Account
 {
-    public class LoginModel(IOptionsMonitor<DemoOptions> demo, LaborRepository repo) : PageModel
+    public class LoginModel(UserService users, LaborRepository repo, StorageOptions storage) : PageModel
     {
         [BindProperty]
         public string LoginId { get; set; } = "";
@@ -21,28 +20,24 @@ namespace StaffNavi.Pages.Account
 
         public string? Error { get; set; }
 
+        /// <summary>デモ環境のときだけ「ダミーデータです」の注記を出す</summary>
+        public bool IsDemo => storage.UseDemoData;
+
         public void OnGet()
         {
         }
 
         public async Task<IActionResult> OnPostAsync()
         {
-            var user = demo.CurrentValue.Users.FirstOrDefault(u =>
-                string.Equals(u.LoginId, LoginId.Trim(), StringComparison.OrdinalIgnoreCase) && u.Password == Password);
-            if (user == null)
+            var (identity, error) = users.SignIn(LoginId, Password, CookieAuthenticationDefaults.AuthenticationScheme);
+            if (identity == null)
             {
-                Error = "ログインIDまたはパスワードが正しくありません。";
+                Error = error;
                 return Page();
             }
 
-            var identity = new ClaimsIdentity(
-            [
-                new Claim(ClaimTypes.NameIdentifier, user.LoginId),
-                new Claim(ClaimTypes.Name, user.Name),
-                new Claim(ClaimTypes.Role, user.Role),
-            ], CookieAuthenticationDefaults.AuthenticationScheme);
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
-            repo.AddLog(user.Name, "ログイン", "ログインしました");
+            repo.AddLog(identity.Name ?? LoginId, "ログイン", "ログインしました");
 
             return LocalRedirect(Url.IsLocalUrl(ReturnUrl) ? ReturnUrl! : "/");
         }

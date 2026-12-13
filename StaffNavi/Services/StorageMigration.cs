@@ -67,6 +67,10 @@ namespace StaffNavi.Services
             target.UpdateWageAdjustments(list => list.AddRange(adjustments));
             var advances = source.GetAdvances();
             target.UpdateAdvances(list => list.AddRange(advances));
+            foreach (var user in source.GetUsers())
+            {
+                target.SaveUser(user);
+            }
             foreach (var log in source.GetLogs())
             {
                 target.AddLog(log.User, log.Category, log.Message, log.At);
@@ -86,6 +90,7 @@ namespace StaffNavi.Services
                 ("最低賃金", source.GetMinimumWages().Count, target.GetMinimumWages().Count),
                 ("社会保険料率（年度）", source.GetInsuranceRates().Count, target.GetInsuranceRates().Count),
                 ("エリア設定", source.GetAreaMap().Count, target.GetAreaMap().Count),
+                ("ログインユーザー", source.GetUsers().Count, target.GetUsers().Count),
             };
             var ok = true;
             Console.WriteLine("件数の確認（移行元 → 移行先）");

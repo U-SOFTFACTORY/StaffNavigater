@@ -72,6 +72,13 @@ namespace StaffNavi.Services
         public abstract void UpdateWageAdjustments(Action<List<WageAdjustment>> mutate);
 
         /// <summary>全データを消す（デモデータの初期化用）</summary>
+        // ログインユーザー（ユーザー管理画面で発行した人）
+        public abstract List<AppUser> GetUsers();
+        public AppUser? GetUser(string loginId) =>
+            GetUsers().FirstOrDefault(u => string.Equals(u.LoginId, loginId, StringComparison.OrdinalIgnoreCase));
+        /// <summary>ユーザーを追加・更新する（ログインIDで判定）</summary>
+        public abstract void SaveUser(AppUser user);
+
         public abstract void Clear();
 
         protected static bool IsPendingToken(string token) => Guid.TryParseExact(token, "N", out _);
@@ -93,6 +100,7 @@ namespace StaffNavi.Services
         private const string InsuranceRatesFile = "master-insurance-rates.json";
         private const string AreaMapFile = "master-areas.json";
         private const string WageAdjustmentsFile = "wage-adjustments.json";
+        private const string UsersFile = "users.json";
 
         public override string ProviderName => "JSON";
 
@@ -198,7 +206,25 @@ namespace StaffNavi.Services
 
         public override void UpdateWageAdjustments(Action<List<WageAdjustment>> mutate) => store.Update(WageAdjustmentsFile, () => new List<WageAdjustment>(), mutate);
 
-        public override void Clear() => store.Clear();
+        public override List<AppUser> GetUsers() => store.Read(UsersFile, () => new List<AppUser>());
+
+        public override void SaveUser(AppUser user) =>
+            store.Update(UsersFile, () => new List<AppUser>(), list =>
+            {
+                list.RemoveAll(u => string.Equals(u.LoginId, user.LoginId, StringComparison.OrdinalIgnoreCase));
+                list.Add(user);
+            });
+
+        public override void Clear()
+        {
+            // デモデータの初期化でも、発行したユーザーは消さない
+            var users = GetUsers();
+            store.Clear();
+            if (users.Count > 0)
+            {
+                store.Write(UsersFile, users);
+            }
+        }
 
         private static string SafeId(string id) =>
             id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-') ? id : throw new ArgumentException("不正なIDです。", nameof(id));

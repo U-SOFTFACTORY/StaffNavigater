@@ -10,6 +10,7 @@
     var advancePending = Advance.PendingCount();
     var expiresAt = Demo.CurrentValue.ExpiresAt;
     var role = User.FindFirstValue(ClaimTypes.Role);
+    var isAdmin = User.HasClaim(UserService.AdminClaim, "1");
     (string Key, string Page, string Icon, string Label)[] menu =
     [
         ("dashboard", "/Index", "home", "ダッシュボード"),
@@ -53,6 +54,10 @@
                         </span>
                     </button>
                     <div class="dropdown-menu">
+                        @if (!isAdmin)
+                        {
+                            <a class="dropdown-item" asp-page="/Account/Password">@Icons.Svg("lock", 16) パスワード変更</a>
+                        }
                         <form method="post" asp-page="/Account/Logout">
                             <button class="dropdown-item" type="submit">@Icons.Svg("logout", 16) ログアウト</button>
                         </form>
@@ -86,6 +91,10 @@
             <div class="side-bottom">
                 <a class="side-link @(nav == "masters" ? "active" : "")" asp-page="/SnMasters/Index">@Icons.Svg("database")<span>マスタ管理</span></a>
                 <a class="side-link @(nav == "settings" ? "active" : "")" asp-page="/Settings/Index">@Icons.Svg("settings")<span>設定</span></a>
+                @if (isAdmin)
+                {
+                    <a class="side-link @(nav == "users" ? "active" : "")" asp-page="/Users/Index">@Icons.Svg("user")<span>ユーザー管理</span></a>
+                }
                 <a class="side-link @(nav == "guide" ? "active" : "")" asp-page="/Guide">@Icons.Svg("help")<span>操作ガイド</span></a>
             </div>
         </aside>

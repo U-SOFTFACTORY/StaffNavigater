@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.WebEncoders;
 using Microsoft.Extensions.Options;
@@ -29,15 +30,28 @@ builder.Services.AddSingleton<LaborService>();
 builder.Services.AddSingleton<CsvImportService>();
 builder.Services.AddSingleton<AdvanceService>();
 builder.Services.AddSingleton<DemoSeeder>();
+builder.Services.AddSingleton<UserService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
         options.LoginPath = "/Account/Login";
         options.LogoutPath = "/Account/Logout";
+        // 管理者以外がユーザー管理画面を開いたときは、トップへ戻す
+        options.AccessDeniedPath = "/";
         options.Cookie.Name = "StaffNavi.Demo";
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
+        // 停止したユーザー・設定から消した管理者は、ログイン中でも次の操作で締め出す
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var users = context.HttpContext.RequestServices.GetRequiredService<UserService>();
+            if (context.Principal == null || !users.IsStillValid(context.Principal))
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
     })
     // スタッフ用アプリ（前払い申請）のログイン。管理画面とは別のCookieにする
     .AddCookie(StaffNavi.Pages.App.AppPageModel.Scheme, options =>
@@ -47,12 +61,15 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromHours(12);
         options.SlidingExpiration = true;
     });
-builder.Services.AddAuthorization();
+// ユーザー管理画面は、設定ファイル（Demo:Users）に書いた管理者だけが使える
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy(UserService.AdminPolicy, policy => policy.RequireClaim(UserService.AdminClaim, "1")));
 // 日本語をHTML文字参照に変換せずそのまま出力する
 builder.Services.Configure<WebEncoderOptions>(options => options.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All));
 builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AuthorizeFolder("/");
+    options.Conventions.AuthorizeFolder("/Users", UserService.AdminPolicy);
     options.Conventions.AllowAnonymousToPage("/Account/Login");
     options.Conventions.AllowAnonymousToPage("/Error");
     // スタッフ用アプリは管理画面のログインを使わず、AppPageModel でスタッフのログインを確認する
