@@ -25,16 +25,11 @@
         <div class="stat-chip"><span class="label">取込日時</span><span class="value">@Fmt.DateTime(b.ImportedAt)</span></div>
         <div class="stat-chip"><span class="label">取込者</span><span class="value">@b.ImportedBy</span></div>
         <div class="stat-chip"><span class="label">件数</span><span class="value">@b.RowCount 件</span></div>
-        @if (b.OrderNos.Count > 0)
-        {
-            <div class="stat-chip"><span class="label">受注</span><span class="value">@string.Join("・", b.OrderNos)</span></div>
-        }
         @if (b.Kind == ImportKind.Attendance)
         {
             <div class="stat-chip"><span class="label">補正（有効）</span><span class="value">@Model.CorrectionCount 件</span></div>
         }
     </div>
-    <div class="small text-muted mt-3">ファイルのハッシュ値（SHA-256）：<code>@b.Sha256</code></div>
     @if (b.Kind == ImportKind.Attendance)
     {
         <div class="mt-3">

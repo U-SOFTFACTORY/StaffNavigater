@@ -28,10 +28,6 @@
                 {
                     <div class="stat-chip"><span class="label">対象月</span><span class="value">@Fmt.Month(p.TargetMonth)@(p.Kind?.MonthSuffix())</span></div>
                 }
-                @if (p.OrderNos.Count > 0)
-                {
-                    <div class="stat-chip"><span class="label">受注</span><span class="value">@string.Join("・", p.OrderNos)</span></div>
-                }
                 <div class="stat-chip"><span class="label">取込件数</span><span class="value">@count 件</span></div>
                 <div class="stat-chip"><span class="label">エラー</span><span class="value @(p.ErrorCount > 0 ? "text-danger" : "")">@p.ErrorCount 件</span></div>
                 <div class="stat-chip"><span class="label">要確認</span><span class="value @(p.WarningCount > 0 ? "text-warning" : "")">@p.WarningCount 件</span></div>
@@ -59,7 +55,6 @@
     {
         <div class="note-box mt-3">@Icons.Svg("help", 18)<div>要確認データは取込後、勤務表画面で根拠資料を確認のうえ補正できます（補正内容は履歴として記録されます）。</div></div>
     }
-    <div class="small text-muted mt-3">ファイルのハッシュ値（SHA-256）：<code>@p.Sha256</code></div>
 </div>
 
 <partial name="_BatchContent" model="p.Data" />
