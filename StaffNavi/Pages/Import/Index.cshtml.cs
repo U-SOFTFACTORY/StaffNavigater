@@ -21,7 +21,7 @@ namespace StaffNavi.Pages.Import
             EffectiveIds = labor.GetEffectiveBatchIds();
         }
 
-        public async Task<IActionResult> OnPostUploadAsync(IFormFile? file, string? month)
+        public async Task<IActionResult> OnPostUploadAsync(IFormFile? file)
         {
             if (file == null || file.Length == 0)
             {
@@ -41,7 +41,7 @@ namespace StaffNavi.Pages.Import
 
             using var stream = new MemoryStream();
             await file.CopyToAsync(stream);
-            var pending = importer.Parse(file.FileName, stream.ToArray(), User.Identity?.Name ?? "", string.IsNullOrEmpty(month) ? null : month);
+            var pending = importer.Parse(file.FileName, stream.ToArray(), User.Identity?.Name ?? "");
             repo.SavePending(pending);
             return RedirectToPage("/Import/Preview", new { token = pending.Token });
         }

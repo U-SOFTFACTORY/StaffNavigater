@@ -40,16 +40,25 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.Name = "StaffNavi.Auth";
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
-        // 停止したユーザー・設定から消した管理者は、ログイン中でも次の操作で締め出す
+        // 停止したユーザー・設定から消した管理者・MFA を通っていない Cookie は、ログイン中でも次の操作で締め出す
         options.Events.OnValidatePrincipal = async context =>
         {
             var users = context.HttpContext.RequestServices.GetRequiredService<UserService>();
-            if (context.Principal == null || !users.IsStillValid(context.Principal))
+            // MFA を通っていない Cookie（MFA 導入前のログイン）も締め出す
+            if (context.Principal == null || !context.Principal.HasClaim(UserService.AmrClaim, "mfa") || !users.IsStillValid(context.Principal))
             {
                 context.RejectPrincipal();
                 await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             }
         };
+    })
+    // パスワードは合っていて、認証アプリの確認コード（MFA）を待っている間の Cookie（10分）
+    .AddCookie(UserService.MfaScheme, options =>
+    {
+        options.Cookie.Name = "StaffNavi.Mfa";
+        options.LoginPath = "/Account/Login";
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(10);
+        options.SlidingExpiration = false;
     });
 // ユーザー管理画面は、設定ファイル（Demo:Users）に書いた管理者だけが使える
 builder.Services.AddAuthorization(options =>
@@ -61,6 +70,8 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AuthorizeFolder("/");
     options.Conventions.AuthorizeFolder("/Users", UserService.AdminPolicy);
     options.Conventions.AllowAnonymousToPage("/Account/Login");
+    options.Conventions.AllowAnonymousToPage("/Account/Mfa");
+    options.Conventions.AllowAnonymousToPage("/Account/Forgot");
     options.Conventions.AllowAnonymousToPage("/Error");
 });
 
@@ -86,6 +97,21 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// 初期パスワード・再発行したパスワードでログインした人は、パスワードを変えるまで他の画面を使えない
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? "";
+    if (context.User.HasClaim(UserService.MustChangeClaim, "1")
+        && !Path.HasExtension(path)
+        && !path.StartsWith("/Account/Password", StringComparison.OrdinalIgnoreCase)
+        && !path.StartsWith("/Account/Logout", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.Redirect("/Account/Password");
+        return;
+    }
+    await next();
+});
 
 app.MapStaticAssets();
 app.MapRazorPages()

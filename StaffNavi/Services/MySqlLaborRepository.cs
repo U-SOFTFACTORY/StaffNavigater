@@ -493,23 +493,46 @@ namespace StaffNavi.Services
         // =================================================================
 
         public override List<AppUser> GetUsers() => Query(
-            "SELECT login_id, name, role, password_hash, active, failed_count, locked_until, last_login_at, created_at, updated_at FROM app_users ORDER BY created_at, login_id",
+            "SELECT login_id, name, role, password_hash, active, failed_count, locked_until, last_login_at, created_at, updated_at, must_change_password FROM app_users ORDER BY created_at, login_id",
             r => new AppUser
             {
                 LoginId = r.GetString(0), Name = r.GetString(1), Role = r.GetString(2), PasswordHash = r.GetString(3), Active = r.GetBoolean(4),
                 FailedCount = r.GetInt32(5), LockedUntil = r.IsDBNull(6) ? null : FromDb(r.GetDateTime(6)),
                 LastLoginAt = r.IsDBNull(7) ? null : FromDb(r.GetDateTime(7)), CreatedAt = FromDb(r.GetDateTime(8)), UpdatedAt = FromDb(r.GetDateTime(9)),
+                MustChangePassword = r.GetBoolean(10),
             });
 
         public override void SaveUser(AppUser user)
         {
             using var c = Open();
             using var cmd = Command(c,
-                "REPLACE INTO app_users (login_id, name, role, password_hash, active, failed_count, locked_until, last_login_at, created_at, updated_at) " +
-                "VALUES (@id, @name, @role, @hash, @active, @failed, @locked, @last, @created, @updated)",
-                ("@id", user.LoginId), ("@name", user.Name), ("@role", user.Role), ("@hash", user.PasswordHash), ("@active", user.Active),
+                "REPLACE INTO app_users (login_id, name, role, password_hash, must_change_password, active, failed_count, locked_until, last_login_at, created_at, updated_at) " +
+                "VALUES (@id, @name, @role, @hash, @must, @active, @failed, @locked, @last, @created, @updated)",
+                ("@id", user.LoginId), ("@name", user.Name), ("@role", user.Role), ("@hash", user.PasswordHash), ("@must", user.MustChangePassword), ("@active", user.Active),
                 ("@failed", user.FailedCount), ("@locked", user.LockedUntil is { } l ? ToDb(l) : null), ("@last", user.LastLoginAt is { } a ? ToDb(a) : null),
                 ("@created", ToDb(user.CreatedAt)), ("@updated", ToDb(user.UpdatedAt)));
+            cmd.ExecuteNonQuery();
+        }
+
+        // MFA（認証アプリ）の登録（テーブルは Database/002_user_email_mfa.sql で作成する）
+
+        public override List<UserMfa> GetMfaList() => Query(
+            "SELECT login_id, secret, enabled_at, last_step FROM user_mfa ORDER BY login_id",
+            r => new UserMfa { LoginId = r.GetString(0), Secret = r.GetString(1), EnabledAt = FromDb(r.GetDateTime(2)), LastStep = r.GetInt64(3) });
+
+        public override void SaveMfa(UserMfa mfa)
+        {
+            using var c = Open();
+            using var cmd = Command(c,
+                "REPLACE INTO user_mfa (login_id, secret, enabled_at, last_step) VALUES (@id, @secret, @at, @step)",
+                ("@id", mfa.LoginId), ("@secret", mfa.Secret), ("@at", ToDb(mfa.EnabledAt)), ("@step", mfa.LastStep));
+            cmd.ExecuteNonQuery();
+        }
+
+        public override void DeleteMfa(string loginId)
+        {
+            using var c = Open();
+            using var cmd = Command(c, "DELETE FROM user_mfa WHERE login_id = @id", ("@id", loginId));
             cmd.ExecuteNonQuery();
         }
 

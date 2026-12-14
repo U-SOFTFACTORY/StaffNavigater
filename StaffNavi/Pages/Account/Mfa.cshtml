@@ -1,0 +1,62 @@
+@page
+@model StaffNavi.Pages.Account.MfaModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>確認コード - GS Manager 労務資料作成支援</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="auth-body">
+    <div class="auth-card" style="@(Model.IsSetup ? "max-width:480px" : "")">
+        <div class="auth-brand">
+            @Icons.Svg("drop", 34)
+            <span>
+                <span class="brand-name">GS Manager</span>
+                <span class="brand-sub">労務資料作成支援システム</span>
+            </span>
+        </div>
+        @if (Model.Error != null)
+        {
+            <div class="alert alert-danger py-2">@Model.Error</div>
+        }
+        @if (Model.IsSetup)
+        {
+            <h1 class="h6 fw-bold">認証アプリの登録（初回のみ）</h1>
+            <p class="small">本システムは多要素認証（MFA）に対応しています。スマートフォンの認証アプリ（Google Authenticator、Microsoft Authenticator など）で、下の QR コードを読み取ってください。</p>
+            <div class="text-center mb-2">
+                <div style="width:200px;margin:0 auto">@Html.Raw(Model.QrSvg)</div>
+            </div>
+            <div class="small text-muted mb-3">
+                QR コードを読み取れない場合は、認証アプリで「セットアップキーを入力」を選び、次のキーを入力してください。<br />
+                アカウント名：<span class="font-monospace">@Model.LoginId</span><br />
+                キー：<span class="font-monospace fw-bold user-select-all">@Model.SecretText</span>
+            </div>
+        }
+        else
+        {
+            <h1 class="h6 fw-bold">確認コードの入力</h1>
+            <p class="small">スマートフォンの認証アプリに表示されている6桁の確認コードを入力してください。</p>
+        }
+        <form method="post">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div class="mb-3">
+                <label class="form-label" asp-for="Code">確認コード（6桁）</label>
+                <input class="form-control form-control-lg font-monospace text-center" asp-for="Code" inputmode="numeric" autocomplete="one-time-code"
+                       pattern="[0-9 ]{6,7}" maxlength="7" required autofocus placeholder="123456" />
+            </div>
+            <button class="btn btn-primary w-100 py-2" type="submit">@(Model.IsSetup ? "登録してログイン" : "ログイン")</button>
+        </form>
+        <div class="text-center mt-3 small">
+            <a href="/Account/Login">ログイン画面に戻る</a>
+        </div>
+        <div class="small text-muted mt-3">スマートフォンの機種変更などで認証アプリが使えなくなった場合は、管理者に「認証アプリの登録の取り消し」を依頼してください。</div>
+    </div>
+</body>
+</html>

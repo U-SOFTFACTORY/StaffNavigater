@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Security.Claims;
@@ -7,7 +6,8 @@ using StaffNavi.Services;
 
 namespace StaffNavi.Pages.Account
 {
-    public class LoginModel(UserService users, LaborRepository repo) : PageModel
+    /// <summary>ログイン（1段目：ログインIDとパスワード）。成功したら認証アプリの確認コード（/Account/Mfa）へ進む</summary>
+    public class LoginModel(UserService users) : PageModel
     {
         [BindProperty]
         public string LoginId { get; set; } = "";
@@ -22,21 +22,20 @@ namespace StaffNavi.Pages.Account
 
         public void OnGet()
         {
+            Error = TempData["Error"] as string;
         }
 
         public async Task<IActionResult> OnPostAsync()
         {
-            var (identity, error) = users.SignIn(LoginId, Password, CookieAuthenticationDefaults.AuthenticationScheme);
+            var (identity, error) = users.SignIn(LoginId, Password);
             if (identity == null)
             {
                 Error = error;
                 return Page();
             }
 
-            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
-            repo.AddLog(identity.Name ?? LoginId, "ログイン", "ログインしました");
-
-            return LocalRedirect(Url.IsLocalUrl(ReturnUrl) ? ReturnUrl! : "/");
+            await HttpContext.SignInAsync(UserService.MfaScheme, new ClaimsPrincipal(identity));
+            return RedirectToPage("/Account/Mfa", new { ReturnUrl = Url.IsLocalUrl(ReturnUrl) ? ReturnUrl : null });
         }
     }
 }

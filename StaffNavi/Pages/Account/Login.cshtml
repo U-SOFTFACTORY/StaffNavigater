@@ -26,10 +26,14 @@
         {
             <div class="alert alert-danger py-2">@Model.Error</div>
         }
+        @if (TempData["Message"] is string message)
+        {
+            <div class="alert alert-success py-2">@message</div>
+        }
         <form method="post">
             <input type="hidden" asp-for="ReturnUrl" />
             <div class="mb-3">
-                <label class="form-label" asp-for="LoginId">ログインID</label>
+                <label class="form-label" asp-for="LoginId">ログインID（メールアドレス）</label>
                 <input class="form-control" asp-for="LoginId" autocomplete="username" required autofocus />
             </div>
             <div class="mb-4">
@@ -38,6 +42,7 @@
             </div>
             <button class="btn btn-primary w-100 py-2" type="submit">ログイン</button>
         </form>
+        <div class="text-center mt-3 small"><a href="/Account/Forgot">パスワードを忘れた場合</a></div>
     </div>
 </body>
 </html>

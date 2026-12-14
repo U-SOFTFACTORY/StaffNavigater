@@ -9,7 +9,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">ユーザー管理</h1>
-        <div class="page-sub">本システムにログインする人のログインIDとパスワードを発行します。この画面は管理者だけが使えます</div>
+        <div class="page-sub">本システムにログインする人のログインID（メールアドレス）と初期パスワードを発行します。この画面は管理者だけが使えます</div>
     </div>
 </div>
 
@@ -20,13 +20,18 @@
 @if (Model.IssuedPassword != null)
 {
     <div class="alert alert-warning">
-        <div class="fw-bold mb-1">@Icons.Svg("lock", 16) パスワードを発行しました。この画面を閉じると二度と表示できません。控えてから、ご本人にお伝えください。</div>
-        <div class="d-flex flex-wrap gap-4 align-items-center mt-2">
-            <span>ログインID：<b class="font-monospace fs-5">@Model.IssuedLoginId</b></span>
-            <span>パスワード：<b class="font-monospace fs-5" id="issued-password">@Model.IssuedPassword</b></span>
-            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText('ログインID：@Model.IssuedLoginId\nパスワード：' + document.getElementById('issued-password').textContent); this.textContent='コピーしました'">コピー</button>
+        <div class="fw-bold mb-1">@Icons.Svg("lock", 16) @(Model.IssuedIsReissue ? "パスワードを再発行しました" : "アカウントを発行しました")。この画面を閉じると、パスワードは二度と表示できません。下のメールのひな形をコピーして、ご本人に送ってください。</div>
+        <div class="d-flex flex-wrap gap-4 align-items-center mt-2 mb-2">
+            <span>ログインID：<b class="font-monospace fs-6">@Model.IssuedLoginId</b></span>
+            <span>@(Model.IssuedIsReissue ? "仮パスワード" : "初期パスワード")：<b class="font-monospace fs-5">@Model.IssuedPassword</b></span>
         </div>
-        <div class="small mt-2">ログイン後、ご本人は画面左上の名前のメニュー →「パスワード変更」で、自分のパスワードに変えられます。</div>
+        <label class="form-label small fw-bold mb-1" for="issued-mail">メールのひな形</label>
+        <textarea class="form-control font-monospace small" id="issued-mail" rows="16" readonly>@Model.IssuedMail</textarea>
+        <div class="d-flex gap-2 align-items-center mt-2">
+            <button class="btn btn-sm btn-primary" type="button" id="copy-mail">メールの本文をコピー</button>
+            <span class="small">件名の例：「GSManager（労務資料作成支援システム）@(Model.IssuedIsReissue ? "パスワード再発行" : "アカウント発行")のお知らせ」</span>
+        </div>
+        <div class="small mt-2">ご本人は初回ログインで認証アプリを登録し、続けてご自分のパスワードに変更します（変更するまで他の画面は使えません）。</div>
     </div>
 }
 
@@ -36,35 +41,45 @@
             <div class="panel-title"><h2>ユーザーを発行</h2></div>
             <form method="post" asp-page-handler="Create" autocomplete="off">
                 <div class="mb-3">
-                    <label class="form-label" asp-for="NewLoginId">ログインID</label>
-                    <input class="form-control" asp-for="NewLoginId" required pattern="[A-Za-z0-9._\-]{3,50}" placeholder="例：tsujioka" />
-                    <div class="form-text">半角英数字と「. _ -」、3〜50文字。あとから変更できません。</div>
+                    <label class="form-label" asp-for="NewLoginId">ログインID（メールアドレス）</label>
+                    <input class="form-control" asp-for="NewLoginId" type="email" maxlength="254" required placeholder="例：tsujioka@example.co.jp" />
+                    <div class="form-text">ご本人のメールアドレス。あとから変更できません。</div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label" asp-for="NewName">氏名</label>
-                    <input class="form-control" asp-for="NewName" required placeholder="例：辻岡 ○○" />
-                    <div class="form-text">画面右上・操作ログに表示されます。</div>
+                    <input class="form-control" asp-for="NewName" required placeholder="例：ディーラウンド 辻岡○○" />
+                    <div class="form-text">画面・操作ログ・メールの宛名に使います。</div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label" asp-for="NewRole">役割（任意）</label>
                     <input class="form-control" asp-for="NewRole" placeholder="例：人材管理チーム" />
                     <div class="form-text">表示用です。使える機能は変わりません。</div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label" asp-for="NewPassword">初期パスワード（任意）</label>
-                    <input class="form-control" asp-for="NewPassword" type="text" autocomplete="new-password" placeholder="空欄なら自動で作ります" />
-                    <div class="form-text">@UserService.MinPasswordLength 文字以上で、英字と数字を両方含めてください。</div>
-                </div>
+                <p class="small text-muted">初期パスワード（@(UserService.GeneratedPasswordLength)文字・英大小文字・数字・記号）は自動で作ります。</p>
                 <button class="btn btn-primary w-100" type="submit">@Icons.Svg("user", 16) 発行する</button>
             </form>
         </div>
         <div class="panel">
             <div class="panel-title"><h2>管理者</h2></div>
             <p class="small text-muted">サーバの設定ファイル（appsettings.Production.json の Demo:Users）に書いた人です。この画面を使えるのは管理者だけです。管理者の追加・パスワード変更は設定ファイルで行います。</p>
-            <ul class="mb-0">
+            <ul class="mb-0 list-unstyled">
                 @foreach (var a in Model.Admins)
                 {
-                    <li><span class="font-monospace">@a.LoginId</span>　@a.Name</li>
+                    <li class="d-flex align-items-center gap-2 mb-1">
+                        <span><span class="font-monospace">@a.LoginId</span>　@a.Name</span>
+                        @if (Model.MfaIds.Contains(a.LoginId))
+                        {
+                            <span class="pill pill-green">MFA登録済</span>
+                            <form method="post" asp-page-handler="ResetMfa" class="d-inline ms-auto" onsubmit="return confirm('@a.LoginId の認証アプリの登録を取り消します。次のログインで登録し直します。よろしいですか？')">
+                                <input type="hidden" name="loginId" value="@a.LoginId" />
+                                <button class="btn btn-sm btn-outline-secondary" type="submit">MFA取消</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="pill pill-gray">MFA未登録</span>
+                        }
+                    </li>
                 }
             </ul>
         </div>
@@ -81,11 +96,12 @@
             {
                 <div class="table-wrap">
                     <table class="table table-app align-middle">
-                        <thead><tr><th>ログインID</th><th>氏名・役割</th><th>状態</th><th>最終ログイン</th><th>発行日</th><th></th></tr></thead>
+                        <thead><tr><th>ログインID（メールアドレス）</th><th>氏名・役割</th><th>状態</th><th>MFA</th><th>最終ログイン</th><th>発行日</th><th></th></tr></thead>
                         <tbody>
                             @foreach (var u in Model.Items)
                             {
                                 var locked = u.LockedUntil is { } until && until > now;
+                                var mfa = Model.MfaIds.Contains(u.LoginId);
                                 <tr class="@(u.Active ? "" : "text-muted")">
                                     <td class="font-monospace text-nowrap">@u.LoginId</td>
                                     <td>
@@ -105,9 +121,23 @@
                                         {
                                             <span class="pill pill-red" title="パスワードを再発行するとロックを解除します">ロック中（@u.LockedUntil?.ToString("HH:mm") まで）</span>
                                         }
+                                        else if (u.MustChangePassword)
+                                        {
+                                            <span class="pill pill-orange" title="初期パスワード（再発行したパスワード）のままです">初期パスワード</span>
+                                        }
                                         else
                                         {
                                             <span class="pill pill-green">利用中</span>
+                                        }
+                                    </td>
+                                    <td class="text-nowrap">
+                                        @if (mfa)
+                                        {
+                                            <span class="pill pill-green">登録済</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="pill pill-gray" title="初回ログインで登録します">未登録</span>
                                         }
                                     </td>
                                     <td class="text-nowrap small">@(u.LastLoginAt?.ToString("yyyy/MM/dd HH:mm") ?? "—")</td>
@@ -117,6 +147,13 @@
                                             <input type="hidden" name="loginId" value="@u.LoginId" />
                                             <button class="btn btn-sm btn-outline-primary" type="submit">パスワード再発行</button>
                                         </form>
+                                        @if (mfa)
+                                        {
+                                            <form method="post" asp-page-handler="ResetMfa" class="d-inline" onsubmit="return confirm('@u.LoginId の認証アプリの登録を取り消します。次のログインで登録し直します。よろしいですか？')">
+                                                <input type="hidden" name="loginId" value="@u.LoginId" />
+                                                <button class="btn btn-sm btn-outline-secondary" type="submit">MFA取消</button>
+                                            </form>
+                                        }
                                         <form method="post" asp-page-handler="Active" class="d-inline" onsubmit="return confirm('@(u.Active ? $"{u.LoginId} の利用を停止します。よろしいですか？" : $"{u.LoginId} の利用を再開します。よろしいですか？")')">
                                             <input type="hidden" name="loginId" value="@u.LoginId" />
                                             <input type="hidden" name="active" value="@(u.Active ? "false" : "true")" />
@@ -128,8 +165,21 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="small text-muted mt-2 mb-0">ログインに@(UserService.MaxFailures)回続けて失敗すると、@(UserService.LockTime.TotalMinutes)分ロックします。パスワードを再発行するとロックを解除します。パスワードはハッシュで保存しているため、管理者も確認できません（忘れたときは再発行してください）。</p>
+                <p class="small text-muted mt-2 mb-0">
+                    パスワード・確認コードとも、@(UserService.MaxFailures)回続けて失敗すると@(UserService.LockTime.TotalMinutes)分ロックします（パスワードを再発行するとロックを解除します）。
+                    パスワードはハッシュで保存しているため、管理者も確認できません。忘れたときは、ご本人がログイン画面の「パスワードを忘れた場合」から認証アプリで再設定するか、管理者が再発行します。
+                    機種変更などで認証アプリが使えなくなったときは「MFA取消」を押してください（次のログインで登録し直します）。
+                </p>
             }
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.getElementById('copy-mail')?.addEventListener('click', e => {
+            navigator.clipboard.writeText(document.getElementById('issued-mail').value);
+            e.target.textContent = 'コピーしました';
+        });
+    </script>
+}

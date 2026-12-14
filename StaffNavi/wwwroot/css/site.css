@@ -382,3 +382,11 @@ textarea.sn-in { height: auto; }
 .area-summary { border: 1px solid #e2d6f5; background: #faf7fe; border-radius: 8px; padding: 8px 10px; }
 .area-summary .pill { display: inline-block; }
 .sn-area { color: #6b3fb8; white-space: nowrap; }
+
+/* 運用手順（データ取込・ダッシュボード） */
+.op-steps { list-style: none; padding: 0; margin: 0 0 .75rem; }
+.op-steps > li { border: 1px solid #e3e8ef; border-radius: 8px; padding: .6rem .8rem; margin-bottom: .5rem; }
+.op-head { font-weight: 700; display: flex; align-items: center; gap: .5rem; margin-bottom: .25rem; }
+.op-no { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--primary-soft); color: #1856b8; font-size: .85rem; }
+.op-body { font-size: .875rem; padding-left: 2rem; }
+.op-body > div + div { margin-top: .15rem; }

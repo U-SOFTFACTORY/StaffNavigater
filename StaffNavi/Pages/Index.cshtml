@@ -85,8 +85,8 @@
     </div>
     <div class="col-xl-5">
         <div class="panel h-100">
-            <div class="panel-title"><h2>データの流れ</h2></div>
-            <partial name="_DataFlow" />
+            <div class="panel-title"><h2>運用手順</h2></div>
+            <partial name="_OperationGuide" />
         </div>
     </div>
 </div>
@@ -94,7 +94,7 @@
 <div class="panel mt-3">
     <div class="panel-title">
         <h2>取込状況</h2>
-        <a class="more" asp-page="/Import/Index">CSV取込へ →</a>
+        <a class="more" asp-page="/Import/Index">データ取込へ →</a>
     </div>
     <partial name="_ImportStatus" model="Model.ImportStatus" />
 </div>
@@ -184,7 +184,7 @@
         <div class="panel h-100">
             <div class="panel-title">
                 <h2>取込履歴</h2>
-                <a class="more" asp-page="/Import/Index">CSV取込へ →</a>
+                <a class="more" asp-page="/Import/Index">データ取込へ →</a>
             </div>
             <div class="table-wrap">
                 <table class="table table-app">

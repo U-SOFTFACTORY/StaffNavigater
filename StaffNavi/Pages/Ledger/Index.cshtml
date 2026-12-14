@@ -29,7 +29,7 @@
 {
     <div class="panel">
         <p class="mb-3">給与計算書・タイムシートがまだ取り込まれていません。</p>
-        <a class="btn btn-primary" asp-page="/Import/Index">@Icons.Svg("upload", 16) CSV取込へ</a>
+        <a class="btn btn-primary" asp-page="/Import/Index">@Icons.Svg("upload", 16) データ取込へ</a>
     </div>
     return;
 }
@@ -212,7 +212,7 @@
                             先方の賃金台帳Excelと同じく、各項目はCSVの値をそのまま使い、課税支給額・雇用保険対象額・社保合計・課税対象額・総控除額・差引支給額は「印刷用」シートと同じ式で求めています（雇用保険対象額はスタッフナビゲーターの値と一部異なりますが、Excelの式に統一しています）。
                             @if (!Model.HasSnLedger)
                             {
-                                <span>賃金台帳CSVがまだ取り込まれていないため、<a asp-page="/Import/Index">CSV取込</a>から取り込んでください。</span>
+                                <span>賃金台帳CSVがまだ取り込まれていないため、<a asp-page="/Import/Index">データ取込</a>から取り込んでください。</span>
                             }
                             else
                             {

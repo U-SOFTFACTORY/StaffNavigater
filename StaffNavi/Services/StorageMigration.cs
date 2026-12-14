@@ -71,6 +71,10 @@ namespace StaffNavi.Services
             {
                 target.SaveUser(user);
             }
+            foreach (var mfa in source.GetMfaList())
+            {
+                target.SaveMfa(mfa);
+            }
             foreach (var log in source.GetLogs())
             {
                 target.AddLog(log.User, log.Category, log.Message, log.At);
@@ -91,6 +95,7 @@ namespace StaffNavi.Services
                 ("社会保険料率（年度）", source.GetInsuranceRates().Count, target.GetInsuranceRates().Count),
                 ("エリア設定", source.GetAreaMap().Count, target.GetAreaMap().Count),
                 ("ログインユーザー", source.GetUsers().Count, target.GetUsers().Count),
+                ("MFA（認証アプリ）の登録", source.GetMfaList().Count, target.GetMfaList().Count),
             };
             var ok = true;
             Console.WriteLine("件数の確認（移行元 → 移行先）");

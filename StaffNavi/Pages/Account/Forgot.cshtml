@@ -1,0 +1,55 @@
+@page
+@model StaffNavi.Pages.Account.ForgotModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>パスワードの再設定 - GS Manager 労務資料作成支援</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="auth-body">
+    <div class="auth-card">
+        <div class="auth-brand">
+            @Icons.Svg("drop", 34)
+            <span>
+                <span class="brand-name">GS Manager</span>
+                <span class="brand-sub">労務資料作成支援システム</span>
+            </span>
+        </div>
+        <h1 class="h6 fw-bold">パスワードの再設定</h1>
+        <p class="small">ログインID（メールアドレス）と、スマートフォンの認証アプリに表示されている確認コードを入力して、新しいパスワードを設定します。</p>
+        @if (Model.Error != null)
+        {
+            <div class="alert alert-danger py-2">@Model.Error</div>
+        }
+        <form method="post" autocomplete="off">
+            <div class="mb-3">
+                <label class="form-label" asp-for="LoginId">ログインID（メールアドレス）</label>
+                <input class="form-control" asp-for="LoginId" type="email" autocomplete="username" required autofocus />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="Code">確認コード（6桁）</label>
+                <input class="form-control font-monospace" asp-for="Code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required placeholder="123456" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="Next">新しいパスワード</label>
+                <input class="form-control" asp-for="Next" type="password" autocomplete="new-password" required minlength="@UserService.MinPasswordLength" />
+                <div class="form-text">@UserService.MinPasswordLength 文字以上で、英字と数字を両方含めてください。</div>
+            </div>
+            <div class="mb-4">
+                <label class="form-label" asp-for="Confirm">新しいパスワード（確認）</label>
+                <input class="form-control" asp-for="Confirm" type="password" autocomplete="new-password" required />
+            </div>
+            <button class="btn btn-primary w-100 py-2" type="submit">パスワードを変更する</button>
+        </form>
+        <div class="text-center mt-3 small"><a href="/Account/Login">ログイン画面に戻る</a></div>
+        <div class="small text-muted mt-3">認証アプリをまだ登録していない場合や、認証アプリが使えない場合は、管理者にパスワードの再発行を依頼してください。管理者のパスワードは、サーバの設定ファイルで変更します。</div>
+    </div>
+</body>
+</html>

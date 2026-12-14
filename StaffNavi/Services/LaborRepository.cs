@@ -79,6 +79,15 @@ namespace StaffNavi.Services
         /// <summary>ユーザーを追加・更新する（ログインIDで判定）</summary>
         public abstract void SaveUser(AppUser user);
 
+        // MFA（認証アプリ）の登録。管理者（設定ファイルのユーザー）の分も入れる
+        public abstract List<UserMfa> GetMfaList();
+        public UserMfa? GetMfa(string loginId) =>
+            GetMfaList().FirstOrDefault(m => string.Equals(m.LoginId, loginId, StringComparison.OrdinalIgnoreCase));
+        /// <summary>MFA の登録を追加・更新する（ログインIDで判定）</summary>
+        public abstract void SaveMfa(UserMfa mfa);
+        /// <summary>MFA の登録を消す（次のログインで認証アプリを登録し直す）</summary>
+        public abstract void DeleteMfa(string loginId);
+
         public abstract void Clear();
 
         protected static bool IsPendingToken(string token) => Guid.TryParseExact(token, "N", out _);
@@ -101,6 +110,7 @@ namespace StaffNavi.Services
         private const string AreaMapFile = "master-areas.json";
         private const string WageAdjustmentsFile = "wage-adjustments.json";
         private const string UsersFile = "users.json";
+        private const string MfaFile = "user-mfa.json";
 
         public override string ProviderName => "JSON";
 
@@ -215,14 +225,32 @@ namespace StaffNavi.Services
                 list.Add(user);
             });
 
+        public override List<UserMfa> GetMfaList() => store.Read(MfaFile, () => new List<UserMfa>());
+
+        public override void SaveMfa(UserMfa mfa) =>
+            store.Update(MfaFile, () => new List<UserMfa>(), list =>
+            {
+                list.RemoveAll(m => string.Equals(m.LoginId, mfa.LoginId, StringComparison.OrdinalIgnoreCase));
+                list.Add(mfa);
+            });
+
+        public override void DeleteMfa(string loginId) =>
+            store.Update(MfaFile, () => new List<UserMfa>(), list =>
+                list.RemoveAll(m => string.Equals(m.LoginId, loginId, StringComparison.OrdinalIgnoreCase)));
+
         public override void Clear()
         {
-            // デモデータの初期化でも、発行したユーザーは消さない
+            // 全データを消しても、発行したユーザーと MFA の登録は消さない
             var users = GetUsers();
+            var mfa = GetMfaList();
             store.Clear();
             if (users.Count > 0)
             {
                 store.Write(UsersFile, users);
+            }
+            if (mfa.Count > 0)
+            {
+                store.Write(MfaFile, mfa);
             }
         }
 
