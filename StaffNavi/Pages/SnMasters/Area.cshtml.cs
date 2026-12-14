@@ -34,7 +34,7 @@ namespace StaffNavi.Pages.SnMasters
             InsurancePrefectures = repo.GetStaff().Select(s => s.InsurancePrefecture != "" ? s.InsurancePrefecture : settings.DefaultInsurancePrefecture).ToHashSet();
         }
 
-        /// <summary>最低賃金の判定に使う都道府県を切り替える（各マスタ画面上部の切替から呼ばれ、元の画面に戻る）</summary>
+        /// <summary>計算に使う都道府県（県別／エリア別）を切り替える（各マスタ画面上部の切替から呼ばれ、元の画面に戻る）</summary>
         public IActionResult OnPostMinWageBasis(MinimumWageBasis basis, string? returnUrl)
         {
             if (Enum.IsDefined(basis))
@@ -42,9 +42,9 @@ namespace StaffNavi.Pages.SnMasters
                 var settings = repo.GetSettings();
                 settings.MinimumWageBasis = basis;
                 repo.SaveSettings(settings);
-                var label = basis == MinimumWageBasis.StaffBranch ? "スタッフごとの支部" : "就業先（SS）の都道府県";
-                repo.AddLog(User.Identity?.Name ?? "", "マスタ", $"最低賃金の判定に使う都道府県を「{label}」に変更しました");
-                TempData["Message"] = $"最低賃金の判定を「{label}」に変更しました。要確認の判定に反映されます。";
+                var label = basis == MinimumWageBasis.StaffBranch ? "エリア別（スタッフごとの支部）" : "県別（就業先（SS）の都道府県）";
+                repo.AddLog(User.Identity?.Name ?? "", "マスタ", $"計算に使う都道府県（最低賃金・健康保険料率）を「{label}」に変更しました");
+                TempData["Message"] = $"計算に使う都道府県を「{label}」に変更しました。最低賃金の判定と健康保険料率の計算に反映されます。";
             }
             return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage();
         }

@@ -173,9 +173,10 @@ namespace StaffNavi.Services
             }
             ledger.EmploymentInsuranceBase = ledger.GrossPay;
             var rates = view.Masters.RatesFor(view.PayDate);
-            var prefecture = staff.InsurancePrefecture != "" ? staff.InsurancePrefecture : settings.DefaultInsurancePrefecture;
-            // エリア設定があれば「宮崎県（鹿児島エリア）」のように表示し、料率はエリアの都道府県のものを使う
-            ledger.InsurancePrefecture = view.Masters.Label(prefecture);
+            // 健康保険料率の都道府県は「計算に使う都道府県」の設定（県別＝その月の主な就業先／エリア別＝スタッフの支部をエリア設定で読み替え）に従う
+            var mainWorkplace = wages.Lines.Where(l => !string.IsNullOrEmpty(l.Prefecture)).OrderByDescending(l => l.Sheet.Summary.WorkMinutes).FirstOrDefault()?.Prefecture;
+            var (healthPrefecture, healthLabel) = view.Masters.HealthPrefecture(settings, staff, mainWorkplace);
+            ledger.InsurancePrefecture = healthLabel;
             ledger.InsuranceYear = rates?.FiscalYear;
             if (rates != null)
             {
@@ -183,7 +184,7 @@ namespace StaffNavi.Services
                 {
                     decimal standard = StandardRemuneration.Health(staff.HealthGrade);
                     // 子ども・子育て支援金は健康保険料に合算して控除する（先方回答 2026/12/10）。合算した額で端数処理し、内訳として支援金を分ける
-                    var healthRate = rates.HealthRates.GetValueOrDefault(view.Masters.CalcPrefecture(prefecture)!);
+                    var healthRate = rates.HealthRates.GetValueOrDefault(healthPrefecture);
                     var childRate = view.Masters.ChildSupportRateFor(view.PayDate);
                     ledger.ChildSupport = WageCalculator.InsuranceRound(standard * childRate / 2);
                     ledger.HealthInsurance = WageCalculator.InsuranceRound(standard * (healthRate + childRate) / 2) - ledger.ChildSupport;

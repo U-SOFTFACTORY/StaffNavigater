@@ -29,6 +29,23 @@ namespace StaffNavi.Services
         public static string? CalcPrefecture(Dictionary<string, string> map, string? prefecture) =>
             AreaFor(map, prefecture)?.Prefecture ?? prefecture;
 
+        /// <summary>
+        /// 健康保険料率の計算に使う都道府県（最低賃金と同じ「計算に使う都道府県」の設定に従う）。
+        ///   ・エリア別：スタッフの支部（スタッフ全データの「保険料率」、なければ設定の既定）をエリア設定で読み替えた都道府県
+        ///   ・県別：その月にいちばん長く働いた就業先（SS）の都道府県。就業先が分からなければスタッフの支部（読み替えなし）
+        /// Calc＝料率を引く都道府県、Label＝画面・台帳に出す表示
+        /// </summary>
+        public (string Calc, string Label) HealthPrefecture(LaborSettings settings, StaffMember staff, string? mainWorkplacePrefecture)
+        {
+            var branch = staff.InsurancePrefecture != "" ? staff.InsurancePrefecture : settings.DefaultInsurancePrefecture;
+            if (settings.MinimumWageBasis == MinimumWageBasis.StaffBranch)
+            {
+                return (CalcPrefecture(branch)!, Label(branch));
+            }
+            var prefecture = !string.IsNullOrEmpty(mainWorkplacePrefecture) ? mainWorkplacePrefecture : branch;
+            return (prefecture, prefecture);
+        }
+
         /// <summary>表示用（例：「宮崎県（鹿児島エリア）」）</summary>
         public string Label(string? prefecture) =>
             AreaOf(prefecture) is { } area && CalcPrefecture(prefecture) != prefecture ? $"{prefecture}（{area}エリア）" : prefecture ?? "";

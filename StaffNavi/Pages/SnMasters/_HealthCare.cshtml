@@ -8,8 +8,8 @@
     var rates = all.FirstOrDefault(r => r.FiscalYear == year) ?? all[0];
     var pref = Context.Request.Query["pref"].ToString();
     if (!rates.HealthRates.ContainsKey(pref)) { pref = Repo.GetSettings().DefaultInsurancePrefecture; }
-    // エリア設定（例：宮崎県 → 鹿児島エリア）があれば、エリアの都道府県の料率で計算する
-    var areaMap = Repo.GetAreaMap();
+    // 計算に使う都道府県が「エリア別」のときだけ、エリア設定（例：宮崎県 → 鹿児島エリア）の都道府県の料率で計算する（「県別」ならその都道府県のまま）
+    var areaMap = Repo.GetSettings().MinimumWageBasis == MinimumWageBasis.StaffBranch ? Repo.GetAreaMap() : new Dictionary<string, string>();
     decimal Rate(string p) => rates.HealthRates.GetValueOrDefault(MasterSet.CalcPrefecture(areaMap, p)!) + (care ? rates.CareRate : 0);
     string? AreaName(string p) => MasterSet.CalcPrefecture(areaMap, p) != p ? MasterSet.AreaFor(areaMap, p)?.Name : null;
     var rate = Rate(pref);

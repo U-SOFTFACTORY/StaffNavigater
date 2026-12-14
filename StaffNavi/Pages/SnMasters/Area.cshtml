@@ -41,7 +41,7 @@
             <thead>
                 <tr>
                     <th>都道府県</th><th>地方区分</th><th>エリア（計算に使う料率・金額）</th>
-                    <th class="num">地域別最低賃金（本日）@if (!Model.MinWageByBranch) { <div class="small fw-normal">都道府県の額</div> }</th><th class="num">健康保険料率（@(r?.FiscalYear)年度）</th><th>使用状況</th>
+                    <th class="num">地域別最低賃金（本日）</th><th class="num">健康保険料率（@(r?.FiscalYear)年度）</th><th>使用状況</th>
                 </tr>
             </thead>
             <tbody>
@@ -65,7 +65,7 @@
                             </select>
                         </td>
                         <td class="num">@(min != null ? Fmt.Yen(min.Amount) + "円" : "-")</td>
-                        <td class="num">@(r != null ? (r.HealthRates.GetValueOrDefault(calc) * 100).ToString("0.00") + "%" : "-")</td>
+                        <td class="num">@(r != null ? (r.HealthRates.GetValueOrDefault(Model.MinWageByBranch ? calc : pref) * 100).ToString("0.00") + "%" : "-")</td>
                         <td class="text-nowrap">
                             @if (Model.WorkPrefectures.Contains(pref)) { <span class="pill pill-blue">就業先あり</span> }
                             @if (Model.InsurancePrefectures.Contains(pref)) { <span class="pill pill-blue">加入先</span> }
@@ -76,20 +76,20 @@
         </table>
     </div>
     <div class="small text-muted mt-2">
-        「健康保険料率」は、エリアで選んだ都道府県の料率（計算に使う値）を表示しています。「地域別最低賃金」は、@(Model.MinWageByBranch ? "最低賃金をスタッフの支部で判定する設定のため、エリアで選んだ都道府県の額です。" : "最低賃金を就業先の都道府県で判定する設定のため、エリアに関係なくその都道府県の額です。")介護保険・厚生年金・子ども・子育て支援金の料率は全国一律のため、エリアで金額は変わりません。
+        @(Model.MinWageByBranch ? "計算に使う都道府県が「エリア別」のため、「地域別最低賃金」「健康保険料率」はエリアで選んだ都道府県の値（計算に使う値）です。" : "計算に使う都道府県が「県別」のため、エリア設定は使わず、「地域別最低賃金」「健康保険料率」はその都道府県の値です。")介護保険・厚生年金・子ども・子育て支援金の料率は全国一律のため、エリアで金額は変わりません。
     </div>
 </form>
 
 <div class="note-box warn">
     @Icons.Svg("alert", 18)
     <div>
-        <b>ディーラウンドにご確認いただくこと：</b>どの都道府県がどの支部（エリア）に属するか。初期値は打合せで伺った「宮崎県 → 鹿児島」の1件だけを設定しています（デモ用）。
+        <b>ディーラウンドにご確認いただくこと：</b>どの都道府県がどの支部（エリア）に属するか。今は、打合せで伺った「宮崎県 → 鹿児島」の1件だけを設定しています。
     </div>
 </div>
 
 @section Notes {
     <div class="small text-muted mt-2">
-        ここで設定したエリアは、健康保険料率の計算に適用されます（各マスタにも「エリア」として表示します）。地域別最低賃金にも使うかどうかは、この画面上部の「最低賃金の判定に使う都道府県」で選びます（現在：@(Model.MinWageByBranch ? "スタッフごとの支部" : "就業先の都道府県のまま")）。
+        ここで設定したエリアは、画面上部の「計算に使う都道府県」が「エリア別」のとき、最低賃金の判定と健康保険料率の計算の両方に使います（現在：@(Model.MinWageByBranch ? "エリア別" : "県別")）。
         料率・最低賃金のマスタは都道府県別のまま持ち、計算するときにエリアで選んだ都道府県の値を使います（例：宮崎県のエリアに鹿児島県を選ぶと、宮崎県のSS・スタッフは鹿児島県の値で計算）。
     </div>
 }

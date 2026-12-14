@@ -6,10 +6,9 @@
     ViewData["Nav"] = "masters";
     var today = DateOnly.FromDateTime(Clock.Now.DateTime);
     string Pct(decimal rate) => (rate * 100).ToString("0.###");
-    // エリア設定（例：宮崎県 → 鹿児島エリア）。設定のある都道府県は、エリアの都道府県の値で計算する
-    var areaMap = Repo.GetAreaMap();
-    // 最低賃金をスタッフの支部で判定する設定のときだけ、最低賃金にもエリアを使う
+    // 計算に使う都道府県が「エリア別」のときだけ、エリア設定（例：宮崎県 → 鹿児島エリア）の都道府県の値で計算する（最低賃金・健康保険料率とも）
     var minWageByBranch = Repo.GetSettings().MinimumWageBasis == MinimumWageBasis.StaffBranch;
+    var areaMap = minWageByBranch ? Repo.GetAreaMap() : new Dictionary<string, string>();
     (string Name, string Prefecture)? Area(string p) => MasterSet.CalcPrefecture(areaMap, p) != p ? MasterSet.AreaFor(areaMap, p) : null;
     (string Key, string Label, string Icon)[] tabs = [("minwage", "最低賃金（都道府県別）", "coin"), ("insurance", "社会保険料率", "shield"), ("grades", "標準報酬月額", "ledger")];
 }

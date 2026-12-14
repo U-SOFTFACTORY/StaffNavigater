@@ -116,7 +116,7 @@
                 </div>
                 <div class="note-box mt-3">
                     @Icons.Svg("help", 18)
-                    <div>健康保険・介護保険・子ども子育て支援金・厚生年金・雇用保険の料率は、<a asp-page="/Masters/Index" asp-route-tab="insurance">マスタ</a>の年度別・都道府県別の値を使います（支給日の年度の料率を自動で選びます）。健康保険の都道府県は、スタッフ全データの「保険料率」から判断します。</div>
+                    <div>健康保険・介護保険・子ども子育て支援金・厚生年金・雇用保険の料率は、<a asp-page="/Masters/Index" asp-route-tab="insurance">マスタ</a>の年度別・都道府県別の値を使います（支給日の年度の料率を自動で選びます）。健康保険の都道府県は、<a href="/SnMasters/Area">エリア設定マスタ</a>上部の「計算に使う都道府県」（エリア別＝スタッフ全データの「保険料率」（支部）／県別＝就業先の都道府県）に従います。</div>
                 </div>
             </div>
 
@@ -126,7 +126,7 @@
                     <input class="form-check-input" asp-for="Input.CheckMinimumWage" />
                     <label class="form-check-label" asp-for="Input.CheckMinimumWage">受注の単価が、最低賃金（その月の勤務日に適用される額）を下回る</label>
                 </div>
-                <div class="form-text ms-4 mb-2">どの都道府県の最低賃金で判定するかは、<a href="/Masters/Index?tab=minwage">最低賃金マスタ</a>・<a href="/SnMasters/Area">エリア設定マスタ</a>の上部で切り替えます。</div>
+                <div class="form-text ms-4 mb-2">どの都道府県の最低賃金で判定するかは、<a href="/Masters/Index?tab=minwage">最低賃金マスタ</a>・<a href="/SnMasters/Area">エリア設定マスタ</a>上部の「計算に使う都道府県」（県別／エリア別。健康保険料率と共通）で切り替えます。</div>
                 <div class="form-check d-flex flex-wrap align-items-center gap-2">
                     <input class="form-check-input" asp-for="Input.CheckSocialInsurance" />
                     <label class="form-check-label" asp-for="Input.CheckSocialInsurance">社会保険の加入状況と、月の労働時間が合わない（基準</label>
@@ -164,7 +164,7 @@
     <div class="col-xl-8">
         <div class="panel">
             <div class="panel-title"><h2>受注一覧（@Model.Orders.Count 件）</h2></div>
-            <p class="small text-muted">タイムシートの受注番号から、就業先・勤務帯・所定時間・単価を判断します。最低賃金の列は所在地の都道府県の額です@(Model.MinWageByBranch ? "（スタッフの支部で判定する設定のため、要確認の判定にはスタッフの支部の額を使います）" : "")（本日 @today.ToString("yyyy/MM/dd") 時点）。</p>
+            <p class="small text-muted">タイムシートの受注番号から、就業先・勤務帯・所定時間・単価を判断します。最低賃金の列は所在地の都道府県の額です@(Model.MinWageByBranch ? "（計算に使う都道府県が「エリア別」のため、要確認の判定にはスタッフの支部の額を使います）" : "")（本日 @today.ToString("yyyy/MM/dd") 時点）。</p>
             <div class="table-wrap">
                 <table class="table table-app table-sm">
                     <thead><tr><th>受注番号</th><th>受注名称</th><th>就業先・所在地</th><th>区分（所定の勤務帯）</th><th class="num">所定時間</th><th class="num">単価</th><th class="num">最低賃金</th><th class="num">交通費（日額）</th></tr></thead>
