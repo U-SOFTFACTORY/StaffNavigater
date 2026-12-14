@@ -65,10 +65,6 @@ namespace StaffNavi.Pages.Import
             {
                 return RedirectToPage("/Timesheet/Index", new { month = batch.TargetMonth });
             }
-            if (batch.Kind == ImportKind.Conditions)
-            {
-                return RedirectToPage("/Masters/Index", new { tab = "conditions", month = batch.TargetMonth });
-            }
             if (batch.Kind == ImportKind.Insurance)
             {
                 return RedirectToPage("/Masters/Index", new { tab = "check", month = batch.TargetMonth });
