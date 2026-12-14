@@ -48,6 +48,19 @@ namespace StaffNavi.Models
         /// <summary>CSVの値（画面表示・確認用。項目名→値）</summary>
         public Dictionary<string, string> Values { get; set; } = [];
 
+        /// <summary>
+        /// 時間の端数処理を1日ごとに行うか（「合計計算端数設定」が「日毎処理」なら true、「合計」なら false、項目がなければ null）。
+        /// CSVの値から求める（DB の列を増やさないため）
+        /// </summary>
+        [JsonIgnore]
+        public bool? RoundDaily => Values.TryGetValue("合計計算端数設定", out var text) ? ParseRoundDaily(text) : null;
+
+        /// <summary>「日毎処理」→ true、「合計」「月」→ false、それ以外（「切り捨て」など）→ null</summary>
+        public static bool? ParseRoundDaily(string text) =>
+            text.Contains("日毎") || text.Contains("日ごと") || text.Contains("毎日") ? true
+            : text.Contains("合計") || text.Contains("月") ? false
+            : null;
+
         [JsonIgnore]
         public (string EmployeeNo, string OrderNo) Key => (EmployeeNo, OrderNo);
     }

@@ -16,11 +16,14 @@ namespace StaffNavi.Services
         /// <summary>入力結果一覧CSVで必須の項目</summary>
         public static readonly string[] ConditionRequired = ["締日", "スタッフ番号", "受注番号"];
 
-        /// <summary>入力結果一覧CSVのうち、賃金の計算に使う項目（出力レイアウトで選択していただく項目）</summary>
+        /// <summary>
+        /// 入力結果一覧CSVのうち、賃金の計算に使う項目（実際のCSV＝全項目出力の項目名）。
+        /// マニュアルにある「単位時間端数（残業）」「合計時間端数設定（基本）（残業）」は、あれば使う（実際のCSVにはない）。
+        /// </summary>
         public static readonly string[] ConditionHeaders =
         [
             "締日", "スタッフ番号", "スタッフ氏名", "受注番号", "受注名称",
-            "単位時間端数", "単位時間端数（残業）", "合計時間端数設定（基本）", "合計時間端数設定（残業）", "合計計算端数設定",
+            "単位時間", "単位時間端数", "合計計算端数設定",
             "単価－基本", "単価－普通残", "単価－深夜", "単価－深夜残", "単価－休出", "単価－有給手当（時）", "割増基礎単価", "時間外労働60h～－単価",
         ];
 
@@ -67,8 +70,6 @@ namespace StaffNavi.Services
                 pending.Notices.Add($"次の項目がないため、本システムの計算設定（設定画面）で補います：{string.Join("、", notUsed)}");
             }
             var staff = repo.GetStaff().Select(s => s.EmployeeNo).ToHashSet();
-            var orders = repo.GetOrders().Select(o => o.OrderNo).ToHashSet();
-            var unknownOrders = new HashSet<string>();
             // 同じスタッフ・受注・締日の行は後の行を使う（数か月分のファイルでは月が違えば別の条件）
             var seen = new Dictionary<(string, string, DateOnly), PayCondition>();
 
@@ -133,6 +134,8 @@ namespace StaffNavi.Services
                 condition.PremiumBase = Price("割増基礎単価");
                 condition.Over60 = Price("時間外労働60h～－単価");
 
+                // 実際のCSVは「単位時間」（15分）と「単位時間端数」（切り捨て）が別の列。マニュアルの「15分切捨て」のような1つの値も読む
+                var unitText = Get("単位時間");
                 TimeRounding? Rounding(string total, string unit)
                 {
                     foreach (var name in new[] { total, unit })
@@ -146,18 +149,26 @@ namespace StaffNavi.Services
                         {
                             return r;
                         }
+                        if (unitText != "" && ParseTimeRounding(unitText + text) is { } combined)
+                        {
+                            return combined;
+                        }
                         AddIssue(pending, line, ImportIssue.Warning, $"{name}「{text}」を読み取れないため、本システムの計算設定で計算します。", condition.EmployeeNo);
                     }
                     return null;
                 }
                 condition.BasicRounding = Rounding("合計時間端数設定（基本）", "単位時間端数");
                 condition.OvertimeRounding = Rounding("合計時間端数設定（残業）", "単位時間端数（残業）");
-                if (Get("合計計算端数設定") is { Length: > 0 } amountText)
+                // 残業用の項目がないCSV（実際のCSV）では、残業も基本と同じ端数処理
+                condition.OvertimeRounding ??= condition.BasicRounding;
+                // 合計計算端数設定：「日毎処理」＝1日ごとに端数処理／「合計」＝月の合計で端数処理（実際のCSVの値）。
+                // 「切り捨て」などの値なら、金額の1円未満の端数処理として読む
+                if (Get("合計計算端数設定") is { Length: > 0 } amountText && PayCondition.ParseRoundDaily(amountText) == null)
                 {
                     condition.AmountRounding = ParseRoundingMode(amountText);
                     if (condition.AmountRounding == null)
                     {
-                        AddIssue(pending, line, ImportIssue.Warning, $"合計計算端数設定「{amountText}」を読み取れないため、1円未満は切り捨てで計算します。", condition.EmployeeNo);
+                        AddIssue(pending, line, ImportIssue.Warning, $"合計計算端数設定「{amountText}」を読み取れないため、本システムの計算設定で計算します。", condition.EmployeeNo);
                     }
                 }
 
@@ -172,10 +183,6 @@ namespace StaffNavi.Services
                 if (staff.Count > 0 && !staff.Contains(condition.EmployeeNo))
                 {
                     AddIssue(pending, line, ImportIssue.Warning, "スタッフ情報に存在しないスタッフです。", condition.EmployeeNo);
-                }
-                if (!orders.Contains(condition.OrderNo) && unknownOrders.Add(condition.OrderNo))
-                {
-                    AddIssue(pending, line, ImportIssue.Warning, $"受注番号「{condition.OrderNo}」が受注一覧に登録されていません（タイムシートがない受注のため、計算には使われません）。", condition.EmployeeNo);
                 }
                 if (condition.Basic == null)
                 {

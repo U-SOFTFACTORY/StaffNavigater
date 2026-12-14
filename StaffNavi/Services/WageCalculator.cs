@@ -198,10 +198,12 @@ namespace StaffNavi.Services
             var setting = new TimeRounding(Math.Max(1, settings.RoundingUnit), settings.RoundingMode);
             if (condition != null)
             {
-                // スタッフナビゲーターの「合計時間端数設定」は1か月の合計に対する端数処理
+                // 1日ごとか月の合計かは「合計計算端数設定」（日毎処理／合計）。項目がなければ、
+                // マニュアルの「合計時間端数設定」は1か月の合計に対する端数処理のため月の合計（条件に端数処理がないときは計算設定）
                 line.BasicRounding = condition.BasicRounding ?? setting;
                 line.OvertimeRounding = condition.OvertimeRounding ?? setting;
-                line.RoundDaily = condition.BasicRounding == null && condition.OvertimeRounding == null && settings.RoundingTarget == RoundingTarget.Day;
+                line.RoundDaily = condition.RoundDaily
+                    ?? (condition.BasicRounding == null && condition.OvertimeRounding == null && settings.RoundingTarget == RoundingTarget.Day);
                 line.AmountRounding = condition.AmountRounding ?? RoundingMode.Floor;
             }
             else
