@@ -172,30 +172,9 @@ namespace StaffNavi.Services
                 return ledger;
             }
             ledger.EmploymentInsuranceBase = ledger.GrossPay;
-            var rates = view.Masters.RatesFor(view.PayDate);
             // 健康保険料率の都道府県は「計算に使う都道府県」の設定（県別＝その月の主な就業先／エリア別＝スタッフの支部をエリア設定で読み替え）に従う
             var mainWorkplace = wages.Lines.Where(l => !string.IsNullOrEmpty(l.Prefecture)).OrderByDescending(l => l.Sheet.Summary.WorkMinutes).FirstOrDefault()?.Prefecture;
-            var (healthPrefecture, healthLabel) = view.Masters.HealthPrefecture(settings, staff, mainWorkplace);
-            ledger.InsurancePrefecture = healthLabel;
-            ledger.InsuranceYear = rates?.FiscalYear;
-            if (rates != null)
-            {
-                if (staff.HealthInsured)
-                {
-                    decimal standard = StandardRemuneration.Health(staff.HealthGrade);
-                    // 子ども・子育て支援金は健康保険料に合算して控除する（先方回答 2026/12/10）。合算した額で端数処理し、内訳として支援金を分ける
-                    var healthRate = rates.HealthRates.GetValueOrDefault(healthPrefecture);
-                    var childRate = view.Masters.ChildSupportRateFor(view.PayDate);
-                    ledger.ChildSupport = WageCalculator.InsuranceRound(standard * childRate / 2);
-                    ledger.HealthInsurance = WageCalculator.InsuranceRound(standard * (healthRate + childRate) / 2) - ledger.ChildSupport;
-                    ledger.CareInsurance = staff.CareInsured ? WageCalculator.InsuranceRound(standard * rates.CareRate / 2) : 0;
-                }
-                if (staff.PensionInsured)
-                {
-                    ledger.Pension = WageCalculator.InsuranceRound(StandardRemuneration.Pension(staff.PensionGrade) * rates.PensionRate / 2);
-                }
-                ledger.EmploymentInsurance = staff.EmploymentInsured ? WageCalculator.InsuranceRound(ledger.GrossPay * rates.EmploymentRate) : 0;
-            }
+            MasterInsurance(ledger, staff, settings, view.Masters, view.PayDate, mainWorkplace);
             if (useImportedInsurance && view.Insurance?.GetValueOrDefault(staff.EmployeeNo) is { } imported)
             {
                 ledger.CalculatedInsuranceTotal = ledger.HealthInsurance + ledger.CareInsurance + ledger.ChildSupport + ledger.Pension + ledger.EmploymentInsurance;
@@ -208,15 +187,75 @@ namespace StaffNavi.Services
                 ledger.EmploymentInsurance = imported.Employment;
                 ledger.InsuranceSource = "月別社会保険料一覧";
             }
-            ledger.SocialInsuranceTotal = ledger.HealthInsurance + ledger.CareInsurance + ledger.ChildSupport + ledger.Pension + ledger.PensionFund + ledger.EmploymentInsurance;
-            ledger.TaxableAmount = Math.Max(0, ledger.TaxablePay - ledger.SocialInsuranceTotal);
-            ledger.IncomeTax = staff.TaxCategory == "乙欄"
-                ? Floor(ledger.TaxableAmount * settings.IncomeTaxRateOtsu)
-                : staff.TaxCategory == "無税" ? 0 : Floor(ledger.TaxableAmount * settings.IncomeTaxRate * (1 - Math.Min(staff.Dependents, 7) * 0.1m));
             ledger.ResidentTax = staff.ResidentTax;
-            ledger.TotalDeduction = ledger.SocialInsuranceTotal + ledger.IncomeTax + ledger.ResidentTax;
-            ledger.NetPay = ledger.GrossPay - ledger.TotalDeduction;
+            FinishDeductions(ledger, staff);
             return ledger;
+        }
+
+        /// <summary>
+        /// 社会保険料をマスタで計算する。健康保険・介護保険・厚生年金は等級の標準報酬月額×料率（健康保険は「計算に使う都道府県」の料率・支給日の年度）、
+        /// 雇用保険は雇用保険対象額（ledger.EmploymentInsuranceBase）×料率。端数は50銭以下切り捨て・50銭超切り上げ
+        /// </summary>
+        public static void MasterInsurance(LedgerMonth ledger, StaffMember staff, LaborSettings settings, MasterSet masters, DateOnly payDate, string? mainWorkplace)
+        {
+            var rates = masters.RatesFor(payDate);
+            var (healthPrefecture, healthLabel) = masters.HealthPrefecture(settings, staff, mainWorkplace);
+            ledger.InsurancePrefecture = healthLabel;
+            ledger.InsuranceYear = rates?.FiscalYear;
+            if (rates == null)
+            {
+                return;
+            }
+            if (staff.HealthInsured)
+            {
+                decimal standard = StandardRemuneration.Health(staff.HealthGrade);
+                // 子ども・子育て支援金は健康保険料に合算して控除する（先方回答 2026/12/10）。合算した額で端数処理し、内訳として支援金を分ける
+                var healthRate = rates.HealthRates.GetValueOrDefault(healthPrefecture);
+                var childRate = masters.ChildSupportRateFor(payDate);
+                ledger.ChildSupport = WageCalculator.InsuranceRound(standard * childRate / 2);
+                ledger.HealthInsurance = WageCalculator.InsuranceRound(standard * (healthRate + childRate) / 2) - ledger.ChildSupport;
+                // 介護保険は「健康保険（支援金含む）＋介護保険」を合算した額で端数処理し、健康保険分を引いた残り（スタッフナビゲーターと同じ。2026/12/16 確認）
+                ledger.CareInsurance = staff.CareInsured && CareAge(staff, payDate)
+                    ? WageCalculator.InsuranceRound(standard * (healthRate + childRate + rates.CareRate) / 2) - WageCalculator.InsuranceRound(standard * (healthRate + childRate) / 2)
+                    : 0;
+            }
+            if (staff.PensionInsured)
+            {
+                ledger.Pension = WageCalculator.InsuranceRound(StandardRemuneration.Pension(staff.PensionGrade) * rates.PensionRate / 2);
+            }
+            ledger.EmploymentInsurance = staff.EmploymentInsured ? WageCalculator.InsuranceRound(ledger.EmploymentInsuranceBase * rates.EmploymentRate) : 0;
+        }
+
+        /// <summary>
+        /// 介護保険料を控除する年齢か。40歳到達月から65歳到達月の前月までが対象（到達日＝誕生日の前日）。
+        /// 保険料は前月分を翌月の給与で控除するため、支給月の前月で判定する。
+        /// スタッフ全データの「介護保険」が「対象」でも、65歳以上はスタッフナビゲーターでも控除していない（2026/12/16 確認）。生年月日がなければ判定しない
+        /// </summary>
+        public static bool CareAge(StaffMember staff, DateOnly payDate)
+        {
+            if (staff.BirthDate is not { } birth)
+            {
+                return true;
+            }
+            var month = new DateOnly(payDate.Year, payDate.Month, 1).AddMonths(-1);
+            static DateOnly MonthOf(DateOnly d) => new(d.Year, d.Month, 1);
+            var reach40 = MonthOf(birth.AddYears(40).AddDays(-1));
+            var reach65 = MonthOf(birth.AddYears(65).AddDays(-1));
+            return reach40 <= month && month < reach65;
+        }
+
+        /// <summary>
+        /// 社保合計・課税対象額・所得税（源泉徴収税額表の月額表）・総控除額・差引支給額を求める。
+        /// 社会保険料・住民税・控除（ledger.OtherDeduction）は先に入れておく。incomeTaxAdjustment は入力結果一覧の「所得税調整」
+        /// </summary>
+        public static void FinishDeductions(LedgerMonth ledger, StaffMember staff, long incomeTaxAdjustment = 0)
+        {
+            ledger.SocialInsuranceTotal = ledger.HealthInsurance + ledger.CareInsurance + ledger.ChildSupport + ledger.Pension + ledger.PensionFund + ledger.EmploymentInsurance;
+            ledger.TaxableAmount = ledger.TaxablePay - ledger.SocialInsuranceTotal;
+            ledger.Dependents = staff.Dependents;
+            ledger.IncomeTax = IncomeTaxTable.Monthly(ledger.TaxableAmount, staff.TaxCategory, staff.Dependents) + incomeTaxAdjustment;
+            ledger.TotalDeduction = ledger.SocialInsuranceTotal + ledger.IncomeTax + ledger.YearEndAdjustment + ledger.ResidentTax + ledger.OtherDeduction;
+            ledger.NetPay = ledger.GrossPay - ledger.TotalDeduction;
         }
 
         /// <summary>1日分の支給見込額（交通費を除く）。前払い可能額の計算に使う。単価の掛け方は試算（Estimate）と同じ</summary>

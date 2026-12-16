@@ -24,9 +24,10 @@ namespace StaffNavi.Pages.Users
         public bool IssuedIsReissue { get; private set; }
         public string? Error { get; private set; }
 
-        [BindProperty] public string NewLoginId { get; set; } = "";
-        [BindProperty] public string NewName { get; set; } = "";
-        [BindProperty] public string NewRole { get; set; } = "";
+        // 空欄は null で届く（ASP.NET Core の既定）ので、使う側で null を空文字として扱う
+        [BindProperty] public string? NewLoginId { get; set; } = "";
+        [BindProperty] public string? NewName { get; set; } = "";
+        [BindProperty] public string? NewRole { get; set; } = "";
 
         private string Me => User.Identity?.Name ?? "";
         private string LoginUrl => $"{Request.Scheme}://{Request.Host}{Request.PathBase}/";
@@ -42,9 +43,9 @@ namespace StaffNavi.Pages.Users
             }
             else
             {
-                IssuedLoginId = NewLoginId.Trim().ToLowerInvariant();
+                IssuedLoginId = (NewLoginId ?? "").Trim().ToLowerInvariant();
                 IssuedPassword = password;
-                IssuedMail = UserService.MailTemplate(NewName.Trim(), IssuedLoginId, password!, LoginUrl, false);
+                IssuedMail = UserService.MailTemplate((NewName ?? "").Trim(), IssuedLoginId, password!, LoginUrl, false);
                 NewLoginId = NewName = NewRole = "";
                 ModelState.Clear();
             }
@@ -83,7 +84,7 @@ namespace StaffNavi.Pages.Users
             return RedirectToPage();
         }
 
-        public IActionResult OnPostUpdate(string loginId, string name, string? role)
+        public IActionResult OnPostUpdate(string loginId, string? name, string? role)
         {
             if (users.Update(loginId, name, role ?? "", Me) is { } error)
             {

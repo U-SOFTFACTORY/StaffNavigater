@@ -285,11 +285,11 @@ namespace StaffNavi.Services
             repo.GetMfaList().Select(m => m.LoginId).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>ユーザーを発行する。初期パスワードは自動で作り、次のログインで変更してもらう。成功したら初期パスワードを返す</summary>
-        public (string? Password, string? Error) Create(string loginId, string name, string role, string by)
+        public (string? Password, string? Error) Create(string? loginId, string? name, string? role, string by)
         {
-            loginId = loginId.Trim().ToLowerInvariant();
-            name = name.Trim();
-            role = role.Trim();
+            loginId = (loginId ?? "").Trim().ToLowerInvariant();
+            name = (name ?? "").Trim();
+            role = (role ?? "").Trim();
             if (loginId.Length > 254 || !EmailPattern().IsMatch(loginId))
             {
                 return (null, "ログインIDには、メールアドレスを入力してください。");
@@ -318,9 +318,9 @@ namespace StaffNavi.Services
         }
 
         /// <summary>氏名・役割を変える</summary>
-        public string? Update(string loginId, string name, string role, string by)
+        public string? Update(string loginId, string? name, string? role, string by)
         {
-            name = name.Trim();
+            name = (name ?? "").Trim();
             if (name == "")
             {
                 return "氏名を入力してください。";
@@ -333,7 +333,7 @@ namespace StaffNavi.Services
                     return "ユーザーが見つかりません。";
                 }
                 user.Name = name;
-                user.Role = role.Trim();
+                user.Role = (role ?? "").Trim();
                 user.UpdatedAt = Clock.Now;
                 repo.SaveUser(user);
             }

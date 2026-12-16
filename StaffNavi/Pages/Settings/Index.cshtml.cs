@@ -19,8 +19,6 @@ namespace StaffNavi.Pages.Settings
         public decimal NightPercent { get; set; } = 25;
         public decimal HolidayPercent { get; set; } = 35;
         public string DefaultInsurancePrefecture { get; set; } = "東京都";
-        public decimal IncomeTaxPercent { get; set; }
-        public decimal IncomeTaxOtsuPercent { get; set; }
         public bool CheckMinimumWage { get; set; }
         public bool CheckSocialInsurance { get; set; }
         public int SocialInsuranceHours { get; set; } = 88;
@@ -37,8 +35,6 @@ namespace StaffNavi.Pages.Settings
             NightPercent = s.NightRate * 100,
             HolidayPercent = (s.HolidayRate - 1) * 100,
             DefaultInsurancePrefecture = s.DefaultInsurancePrefecture,
-            IncomeTaxPercent = s.IncomeTaxRate * 100,
-            IncomeTaxOtsuPercent = s.IncomeTaxRateOtsu * 100,
             CheckMinimumWage = s.CheckMinimumWage,
             CheckSocialInsurance = s.CheckSocialInsurance,
             SocialInsuranceHours = s.SocialInsuranceHours,
@@ -56,8 +52,6 @@ namespace StaffNavi.Pages.Settings
             s.NightRate = NightPercent / 100;
             s.HolidayRate = 1 + HolidayPercent / 100;
             s.DefaultInsurancePrefecture = DefaultInsurancePrefecture;
-            s.IncomeTaxRate = IncomeTaxPercent / 100;
-            s.IncomeTaxRateOtsu = IncomeTaxOtsuPercent / 100;
             s.CheckMinimumWage = CheckMinimumWage;
             s.CheckSocialInsurance = CheckSocialInsurance;
             s.SocialInsuranceHours = SocialInsuranceHours;

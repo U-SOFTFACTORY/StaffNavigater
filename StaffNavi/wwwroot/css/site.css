@@ -365,10 +365,6 @@ textarea.sn-in { height: auto; }
 .sn-side-info .label { color: var(--muted); margin-right: 6px; }
 .sn-side-info .topbar-search { width: 100%; }
 .col-xxl-3 > .mb-3 > .topbar-search { width: 100%; background: #fff; }
-.mst-status { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
-.mst-status.ok { background: #e3f5e9; color: #1d7a43; }
-.mst-status.tmp { background: #fff1d6; color: #9a6200; }
-.mst-status.none { background: #fde4e4; color: #b42318; }
 .mst-who { white-space: nowrap; font-weight: 600; }
 .mst-who.client { color: #b42318; }
 .mst-table td, .mst-table th { font-size: .82rem; vertical-align: top; }

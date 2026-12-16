@@ -119,7 +119,7 @@ namespace StaffNavi.Services
         {
             LedgerSource.Payroll => "給与計算書",
             LedgerSource.SnLedger => "賃金台帳CSV",
-            _ => "本システムの計算",
+            _ => "このシステムで計算",
         };
     }
 
@@ -515,7 +515,10 @@ namespace StaffNavi.Services
             var settings = repo.GetSettings();
             var years = repo.GetBatches().Where(b => b.Kind == ImportKind.Payroll && b.TargetMonth != null).Select(b => int.Parse(b.TargetMonth![..4]))
                 .Concat(GetMonths().Select(m => PayDateFor(DateOnly.ParseExact(m + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), settings).Year))
-                .Concat(SnLedgerBatches().SelectMany(b => SnLedgerOf(b).Keys).Select(k => k.Month.Year));
+                .Concat(SnLedgerBatches().SelectMany(b => SnLedgerOf(b).Keys).Select(k => k.Month.Year))
+                // 入力結果一覧（締日の月）は、支払日の年（締日の翌月）
+                .Concat(repo.GetBatches().Where(b => b.Kind == ImportKind.Conditions && b.TargetMonth != null)
+                    .Select(b => PayDateFor(DateOnly.ParseExact(b.TargetMonth! + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), settings).Year));
             return years.Distinct().OrderDescending().ToList();
         }
 
@@ -654,6 +657,36 @@ namespace StaffNavi.Services
         });
 
         /// <summary>
+        /// 入力結果一覧から計算した賃金台帳（スタッフ番号・支給月の添字 → 1か月分）。支給年が year の月だけ。
+        /// 締日の月ごとに、同じスタッフ・受注は後から取り込んだ行を使い（GetConditions）、スタッフごとに合算して ConditionLedger で計算する
+        /// </summary>
+        public Dictionary<(string Emp, int Index), LedgerMonth> GetConditionLedgers(int year, string? employeeNo = null)
+        {
+            var settings = repo.GetSettings();
+            var masters = MasterSet.Load(repo);
+            var staff = repo.GetStaff().ToDictionary(s => s.EmployeeNo);
+            var orderPrefectures = repo.GetOrders().GroupBy(o => o.OrderNo).ToDictionary(g => g.Key, g => g.First().Prefecture);
+            var result = new Dictionary<(string, int), LedgerMonth>();
+            var months = repo.GetBatches().Where(b => b.Kind == ImportKind.Conditions && b.TargetMonth != null).Select(b => b.TargetMonth!).Distinct();
+            foreach (var month in months)
+            {
+                var conditions = GetConditions(month);
+                var batchNames = repo.GetBatches().Where(b => conditions.Values.Any(c => c.BatchId == b.Id)).Select(b => b.FileName).Distinct();
+                var source = "入力結果一覧（" + string.Join("、", batchNames) + "）";
+                foreach (var group in conditions.Values.Select(v => v.Condition).Where(c => employeeNo == null || c.EmployeeNo == employeeNo).GroupBy(c => c.EmployeeNo))
+                {
+                    var member = staff.GetValueOrDefault(group.Key) ?? new StaffMember { EmployeeNo = group.Key, Name = group.First().StaffName };
+                    var ledger = ConditionLedger.Build(member, group.OrderBy(c => c.LineNo).ToList(), settings, masters, source, orderPrefectures);
+                    if (ledger.PayDate.Year == year)
+                    {
+                        result[(group.Key, ledger.PayDate.Month - 1)] = ledger;
+                    }
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
         /// 指定年（支給年）の賃金台帳。スタッフ番号 → 支給月（1～12月）ごとの値。
         /// source が Calculated（既定）の場合は、勤務表（補正後）から本システムで計算した値（賃金の修正を反映）を使い、
         /// 給与計算書CSVの差引支給額を比較用に持つ。Payroll の場合は、給与計算書CSVを取り込んだ月はその値、未取込の月は本システムの計算値を使う。
@@ -691,6 +724,16 @@ namespace StaffNavi.Services
                     Row(emp)[month.Month - 1] = ledger;
                 }
                 compareBook.TryAdd((emp, month.Month - 1), ledger);
+            }
+
+            // 入力結果一覧を取り込んだ月は、入力結果一覧から本システムで計算する（タイムシートからの試算より優先）
+            if (source == LedgerSource.Calculated)
+            {
+                foreach (var ((emp, index), ledger) in GetConditionLedgers(year, employeeNo))
+                {
+                    ledger.PayrollNetPay = compareBook.GetValueOrDefault((emp, index))?.NetPay;
+                    Row(emp)[index] = ledger;
+                }
             }
 
             var workMonths = GetMonths().Where(m => PayDateFor(DateOnly.ParseExact(m + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), settings).Year == year);

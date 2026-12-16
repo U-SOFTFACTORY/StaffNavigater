@@ -32,6 +32,8 @@ namespace StaffNavi.Services
         public string? InsuranceSource { get; set; }
         /// <summary>月別社会保険料一覧を使った場合の、マスタで計算した社会保険料の合計（比較用）</summary>
         public long? CalculatedInsuranceTotal { get; set; }
+        /// <summary>入力結果一覧から計算した場合の、スタッフナビゲーターの計算結果（行ごと）と違った項目の数</summary>
+        public int ConditionDifferenceCount { get; set; }
 
         public decimal WorkDays { get; set; }
         public decimal AbsenceDays { get; set; }

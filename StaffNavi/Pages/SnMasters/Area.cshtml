@@ -80,13 +80,6 @@
     </div>
 </form>
 
-<div class="note-box warn">
-    @Icons.Svg("alert", 18)
-    <div>
-        <b>ディーラウンドにご確認いただくこと：</b>どの都道府県がどの支部（エリア）に属するか。今は、打合せで伺った「宮崎県 → 鹿児島」の1件だけを設定しています。
-    </div>
-</div>
-
 @section Notes {
     <div class="small text-muted mt-2">
         ここで設定したエリアは、画面上部の「計算に使う都道府県」が「エリア別」のとき、最低賃金の判定と健康保険料率の計算の両方に使います（現在：@(Model.MinWageByBranch ? "エリア別" : "県別")）。
