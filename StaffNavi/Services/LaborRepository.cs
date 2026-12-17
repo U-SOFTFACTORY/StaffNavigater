@@ -78,6 +78,7 @@ namespace StaffNavi.Services
             GetUsers().FirstOrDefault(u => string.Equals(u.LoginId, loginId, StringComparison.OrdinalIgnoreCase));
         /// <summary>ユーザーを追加・更新する（ログインIDで判定）</summary>
         public abstract void SaveUser(AppUser user);
+        public abstract void DeleteUser(string loginId);
 
         // MFA（認証アプリ）の登録。管理者（設定ファイルのユーザー）の分も入れる
         public abstract List<UserMfa> GetMfaList();
@@ -233,6 +234,10 @@ namespace StaffNavi.Services
                 list.RemoveAll(m => string.Equals(m.LoginId, mfa.LoginId, StringComparison.OrdinalIgnoreCase));
                 list.Add(mfa);
             });
+
+        public override void DeleteUser(string loginId) =>
+            store.Update(UsersFile, () => new List<AppUser>(), list =>
+                list.RemoveAll(u => string.Equals(u.LoginId, loginId, StringComparison.OrdinalIgnoreCase)));
 
         public override void DeleteMfa(string loginId) =>
             store.Update(MfaFile, () => new List<UserMfa>(), list =>

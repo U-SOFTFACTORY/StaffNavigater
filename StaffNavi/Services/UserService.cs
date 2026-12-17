@@ -401,6 +401,27 @@ namespace StaffNavi.Services
             return null;
         }
 
+        /// <summary>ユーザーを削除する（認証アプリの登録も消す。操作ログは残す）。自分自身は削除できない</summary>
+        public string? Delete(string loginId, string myLoginId, string by)
+        {
+            if (string.Equals(loginId, myLoginId, StringComparison.OrdinalIgnoreCase))
+            {
+                return "自分自身は削除できません。";
+            }
+            lock (sync)
+            {
+                var user = repo.GetUser(loginId);
+                if (user == null)
+                {
+                    return "ユーザーが見つかりません。";
+                }
+                repo.DeleteUser(user.LoginId);
+                repo.DeleteMfa(user.LoginId);
+            }
+            repo.AddLog(by, "ユーザー管理", $"ユーザーを削除しました（{loginId}）");
+            return null;
+        }
+
         // =================================================================
         // 本人のパスワード変更・パスワードを忘れたとき
         // =================================================================

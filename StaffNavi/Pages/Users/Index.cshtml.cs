@@ -110,6 +110,19 @@ namespace StaffNavi.Pages.Users
             return RedirectToPage();
         }
 
+        public IActionResult OnPostDelete(string loginId)
+        {
+            if (users.Delete(loginId, User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "", Me) is { } error)
+            {
+                TempData["Error"] = error;
+            }
+            else
+            {
+                TempData["Message"] = $"{loginId} を削除しました（ログイン中の場合も、次の操作でログアウトされます）。";
+            }
+            return RedirectToPage();
+        }
+
         private void Load()
         {
             Items = users.GetUsers();

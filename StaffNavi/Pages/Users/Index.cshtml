@@ -159,6 +159,10 @@
                                             <input type="hidden" name="active" value="@(u.Active ? "false" : "true")" />
                                             <button class="btn btn-sm @(u.Active ? "btn-outline-danger" : "btn-outline-success")" type="submit">@(u.Active ? "停止" : "再開")</button>
                                         </form>
+                                        <form method="post" asp-page-handler="Delete" class="d-inline" onsubmit="return confirm('@(u.LoginId) を削除します。元に戻せません。よろしいですか？')">
+                                            <input type="hidden" name="loginId" value="@u.LoginId" />
+                                            <button class="btn btn-sm btn-danger" type="submit">削除</button>
+                                        </form>
                                     </td>
                                 </tr>
                             }

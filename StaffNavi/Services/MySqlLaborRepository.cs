@@ -529,6 +529,13 @@ namespace StaffNavi.Services
             cmd.ExecuteNonQuery();
         }
 
+        public override void DeleteUser(string loginId)
+        {
+            using var c = Open();
+            using var cmd = Command(c, "DELETE FROM app_users WHERE login_id = @id", ("@id", loginId));
+            cmd.ExecuteNonQuery();
+        }
+
         public override void DeleteMfa(string loginId)
         {
             using var c = Open();
