@@ -11,7 +11,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">賃金台帳</h1>
-        <div class="page-sub">スタッフナビゲーターの賃金台帳CSV（またはこのシステムで計算した値）から、先方の賃金台帳（Excel「印刷用」）と同じ様式で1年分を作成します</div>
+        <div class="page-sub">スタッフナビゲーターの賃金台帳CSV（またはこのシステムで計算した値）から、スタッフナビゲーターの賃金台帳と同じ書式で1年分を作成します</div>
     </div>
     @if (current != null)
     {
@@ -240,7 +240,7 @@
                         </div>
                     </div>
                 }
-                <div class="small text-muted mt-2">項目と並び順は、先方の賃金台帳（Excel「印刷用」シート）と同じです（「子ども・子育て支援金」は健康保険に含めて表示）。支給日は締日（末日）の翌月@(Model.Columns.FirstOrDefault(c => c != null) is { } first ? first.PayDate.Day : 25)日前後（土日の場合は直前の平日）です。</div>
+                <div class="small text-muted mt-2">項目と並び順は、スタッフナビゲーターの賃金台帳と同じです。提出用PDF・Excelもスタッフナビゲーターの印刷と同じ書式（A4横1ページ）で出力します（「子ども・子育て支援金」は健康保険に含めて表示）。支給日は締日（末日）の翌月@(Model.Columns.FirstOrDefault(c => c != null) is { } first ? first.PayDate.Day : 25)日前後（土日の場合は直前の平日）です。</div>
             </div>
         }
     </div>

@@ -67,6 +67,9 @@ namespace StaffNavi.Pages.Settings
         /// <summary>最低賃金をスタッフの支部で判定する設定か（切替は最低賃金・エリア設定マスタ）</summary>
         public bool MinWageByBranch { get; private set; }
 
+        /// <summary>労働時間・36協定の上限（表示用）</summary>
+        public LaborSettings WorkLimits { get; private set; } = new();
+
         public List<WorkOrder> Orders { get; private set; } = [];
         public MasterSet Masters { get; private set; } = new([], []);
 
@@ -74,6 +77,7 @@ namespace StaffNavi.Pages.Settings
         {
             var settings = repo.GetSettings();
             Input = SettingsInput.From(settings);
+            WorkLimits = settings;
             MinWageByBranch = settings.MinimumWageBasis == MinimumWageBasis.StaffBranch;
             Orders = repo.GetOrders();
             Masters = MasterSet.Load(repo);

@@ -157,6 +157,8 @@ namespace StaffNavi.Services
             ledger.NightMinutes = wages.Minutes(l => l.NightMinutes);
             ledger.NightOvertimeMinutes = wages.Minutes(l => l.NightOvertimeMinutes);
             ledger.HolidayMinutes = wages.Minutes(l => l.HolidayMinutes);
+            ledger.ActualWorkTime = staffMonth.Summary.WorkMinutes;
+            ledger.ActualOvertime = staffMonth.Summary.TotalOvertimeMinutes;
             ledger.BasicPay = wages.Final(WageItem.Basic);
             ledger.OvertimePay = wages.Final(WageItem.Overtime);
             ledger.NightPay = wages.Final(WageItem.Night);

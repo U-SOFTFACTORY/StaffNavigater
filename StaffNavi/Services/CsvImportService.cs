@@ -20,6 +20,7 @@ namespace StaffNavi.Services
             "ｽﾀｯﾌ番号", "ｽﾀｯﾌ区分", "氏名(ｶﾅ)", "氏名(漢字)", "性別", "生年月日", "入社日", "退職", "退職日", "雇用形態",
             "厚生年金加入状況", "厚生年金等級", "健康保険加入状況", "健康保険等級", "介護保険", "雇用保険加入状況",
             "保険料率", "税区分", "扶養家族人数", "住民税(7月以降)", "１日あたり有給時間",
+            "郵便番号", "住所1", "住所2", "住所3", "電話番号",
         ];
 
         private static readonly string[] RequiredStaffHeaders = ["ｽﾀｯﾌ番号", "氏名(漢字)"];
@@ -355,6 +356,9 @@ namespace StaffNavi.Services
                     Dependents = Int("扶養家族人数"),
                     ResidentTax = Int("住民税(7月以降)"),
                     PaidLeaveHoursPerDay = decimal.TryParse(Get("１日あたり有給時間"), out var paid) && paid > 0 ? paid : 8,
+                    PostalCode = Get("郵便番号"),
+                    Address = Get("住所1") + Get("住所2") + Get("住所3"),
+                    Phone = Get("電話番号"),
                 };
                 if (staff.EmployeeNo != "" && staff.Name == "")
                 {

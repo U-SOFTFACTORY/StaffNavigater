@@ -82,16 +82,27 @@ h1 { font-size: 18px; text-align: center; letter-spacing: .3em; margin: 0 0 10px
   .toolbar-note { display: none; }
 }
 
-/* 賃金台帳：先方Excel「印刷用」シートと同じ配置（游ゴシック Light・罫線なし・まとまりごとに空き行） */
-.xl-ledger { font-family: "游ゴシック Light", "Yu Gothic Light", "游ゴシック", "Yu Gothic", sans-serif; font-size: 7.6px; padding: 7mm 6mm 4mm 8mm; }
-.xl-ledger .xl-title { font-size: 16.5px; padding-left: 37%; line-height: 1.6; margin-bottom: 4px; }
-.xl-ledger .xl-line { line-height: 1.5; }
-.xl-ledger .xl-name { display: flex; justify-content: space-between; margin-bottom: 4px; }
-.xl-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.xl-grid td { padding: 0 3px; line-height: 1.45; border: 0; white-space: nowrap; overflow: hidden; }
-.xl-grid col.xl-label { width: 15%; }
-.xl-grid col.xl-total { width: 7.5%; }
-.xl-grid .num { text-align: right; }
-.xl-grid .center { text-align: center; }
-.xl-grid tr.xl-space td { height: 8px; line-height: 0; padding: 0; }
-.xl-grid .xl-minus { color: #e00; }
+/* 賃金台帳：スタッフナビゲーターの「賃金台帳印刷」と同じ書式。A4横1ページに必ず収める（高さを固定し、行の高さをmmで指定） */
+.sheet.sn-ledger {
+  position: relative; display: block; width: 297mm; height: 209mm; min-height: 0; padding: 5mm 6mm 0 6.2mm; overflow: hidden;
+  font-family: "ＭＳ 明朝", "MS Mincho", "Yu Mincho", "游明朝", serif; font-size: 2.7mm; line-height: 3mm; color: #000;
+}
+.snl-title { text-align: center; font-family: "ＭＳ ゴシック", "MS Gothic", "Yu Gothic", sans-serif; font-weight: bold; font-size: 5.4mm; line-height: 6mm; height: 7.6mm; }
+.snl-page { position: absolute; top: 6.6mm; right: 8mm; white-space: pre; }
+.snl-head { position: relative; height: 7.2mm; border-bottom: .2mm solid #777; }
+.snl-head span { position: absolute; white-space: nowrap; }
+.snl-grid { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 1.4mm; }
+.snl-grid td { padding: 0; height: 3mm; line-height: 3mm; border: 0; white-space: nowrap; overflow: visible; }
+.snl-grid col.snl-label { width: 36.8mm; }
+.snl-grid .num { text-align: right; }
+/* 月・支払日・対象期間は、数値の右端より少し右にはみ出す位置で中央寄せ（スタッフナビゲーターと同じ） */
+.snl-month { position: relative; }
+.snl-month span { position: absolute; top: 0; left: 50%; width: 24mm; margin-left: -4.9mm; text-align: center; }
+.snl-grid tr.snl-space td { height: 3mm; line-height: 0; }
+.snl-space i { display: block; border-top: .2mm solid #777; }
+.snl-notes { position: absolute; left: 6.2mm; right: 6mm; bottom: 2mm; font-size: 2.2mm; line-height: 2.6mm; }
+.snl-notes span { margin-right: 4mm; }
+
+@media print {
+  .sheet.sn-ledger { width: 297mm; height: 209mm; min-height: 0; padding: 5mm 6mm 0 6.2mm; }
+}

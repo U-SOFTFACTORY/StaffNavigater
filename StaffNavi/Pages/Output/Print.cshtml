@@ -11,7 +11,7 @@
 
 @if (Model.Type == "ledger")
 {
-    <style>@@page { size: A4 landscape; }</style>
+    <style>@@page { size: A4 landscape; margin: 0; }</style>
 }
 
 @if (Model.Type == "timesheet")
@@ -182,28 +182,39 @@ else
         var marked = Model.Mark && filled.Any(x => x.CorrectionCount > 0);
         var estimated = filled.Any(x => x.IsEstimate);
         var previousGroup = 0;
-        @* 先方の賃金台帳Excel「印刷用」シートと同じ配置（罫線なし・項目のまとまりごとに空き行、A4横） *@
-        <section class="sheet landscape ledger xl-ledger">
-            <div class="xl-title">賃金台帳</div>
-            <div class="xl-line">スタッフ№：@staff.EmployeeNo</div>
-            <div class="xl-line xl-name"><span>スタッフ名：@staff.Name</span><span>@s.CompanyName</span></div>
-            <table class="xl-grid">
-                <colgroup><col class="xl-label" />@for (var m = 0; m < 12; m++) { <col /> }<col class="xl-total" /></colgroup>
+        @* スタッフナビゲーターの「賃金台帳印刷」と同じ書式（A4横1ページ・明朝体・まとまりごとに罫線。位置は2026/12/18受領の印刷物に合わせた） *@
+        <section class="sheet landscape sn-ledger">
+            <div class="snl-title">賃金台帳</div>
+            <div class="snl-page">@Model.PrintedAt.ToString("yy/MM/dd HH:mm")　PAGE:　@pageNo</div>
+            <div class="snl-head">
+                <span style="left: 0; top: 0">ｽﾀｯﾌNo:@staff.EmployeeNo.PadLeft(8, '0')</span>
+                <span style="left: 47mm; top: 0">性別：@staff.Gender</span>
+                <span style="left: 72mm; top: 0">税区分：@staff.TaxCategory</span>
+                <span style="left: 91.3mm; top: 0">入社日：@(staff.HireDate?.ToString("yyyy/MM/dd"))</span>
+                <span style="left: 120.7mm; top: 0">住所：@(staff.PostalCode != "" ? "〒" + staff.PostalCode : "") @staff.Address</span>
+                <span style="left: 0; top: 3.4mm">ｽﾀｯﾌ名：@staff.Name</span>
+                <span style="left: 41.3mm; top: 3.4mm">生年月日：@(staff.BirthDate?.ToString("yyyy/MM/dd"))</span>
+                <span style="left: 91.3mm; top: 3.4mm">退社日：@(staff.RetireDate?.ToString("yyyy/MM/dd"))</span>
+                <span style="left: 122mm; top: 3.4mm">TEL:@staff.Phone</span>
+                <span style="right: 1.5mm; top: 3.4mm">@s.CompanyName</span>
+            </div>
+            <table class="snl-grid">
+                <colgroup><col class="snl-label" />@for (var m = 0; m < 13; m++) { <col /> }</colgroup>
                 <tbody>
                     <tr>
                         <td>@(Model.Year)年1月～@(Model.Year)年12月給与</td>
                         @for (var m = 1; m <= 12; m++)
                         {
                             var c = columns[m - 1];
-                            <td class="center">@(m)月@(c?.IsEstimate == true && Model.Source != "calc" ? "(計算)" : "")@(Model.Mark && c?.AdjustmentCount > 0 ? "◆" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</td>
+                            <td class="snl-month"><span>@(m)月@(Model.Mark && c?.AdjustmentCount > 0 ? "◆" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</span></td>
                         }
-                        <td class="center">合計</td>
+                        <td class="num">給与計</td>
                     </tr>
                     <tr>
-                        <td>支給日</td>
+                        <td>支払日</td>
                         @foreach (var c in columns)
                         {
-                            <td class="center">@(c?.PayDate.ToString("M/d"))</td>
+                            <td class="snl-month"><span>@(c?.PayDate.ToString("M/d"))</span></td>
                         }
                         <td></td>
                     </tr>
@@ -211,45 +222,42 @@ else
                         <td>対象期間</td>
                         @foreach (var c in columns)
                         {
-                            <td class="center">@(c != null ? $"{c.PeriodStart:M/d}～{c.PeriodEnd:M/d}" : "")</td>
+                            <td class="snl-month"><span>@(c != null ? $"{c.PeriodStart:M/d}～{c.PeriodEnd:M/d}" : "")</span></td>
                         }
                         <td></td>
                     </tr>
-                    @foreach (var item in StaffNavigatorFormat.LedgerItems)
+                    @foreach (var item in StaffNavigatorFormat.PrintItems(filled))
                     {
                         if (item.Group != previousGroup)
                         {
-                            <tr class="xl-space"><td colspan="14"></td></tr>
+                            <tr class="snl-space"><td colspan="14"><i></i></td></tr>
                         }
                         previousGroup = item.Group;
                         <tr>
                             <td>@item.Label</td>
                             @foreach (var c in columns)
                             {
-                                var v = c != null ? item.Value(c) : 0;
-                                <td class="num @(item.Kind == LedgerValueKind.Yen && v < 0 ? "xl-minus" : "")">@(c != null ? StaffNavigatorFormat.FormatValue(item, c) : "")</td>
+                                <td class="num">@(c != null ? StaffNavigatorFormat.FormatValue(item, c) : "")</td>
                             }
                             <td class="num">@(filled.Count > 0 ? StaffNavigatorFormat.Total(item, filled) : "")</td>
                         </tr>
                     }
                 </tbody>
             </table>
-            @if (estimated && Model.Source == "calc")
-            {
-                <div class="notes">本システムで計算した賃金台帳です（勤務表の補正・賃金の修正を反映。社会保険料はマスタの年度別・都道府県別の料率）。</div>
-            }
-            else if (estimated)
-            {
-                <div class="notes">(計算) の月は@(Model.Source == "ledger" ? "賃金台帳CSV" : "給与計算書")が未取込のため、本システムで計算した値です。</div>
-            }
-            @if (Model.Mark && filled.Any(x => x.AdjustmentCount > 0))
-            {
-                <div class="notes">◆ 賃金を修正した月です。計算額・修正後の金額・理由・修正者は修正履歴に記録されています。</div>
-            }
-            @if (marked)
-            {
-                <div class="notes">※ 勤務表の補正を反映した月です。補正前の内容・理由・補正者は補正履歴に記録されています。</div>
-            }
+            <div class="snl-notes">
+                @if (estimated && Model.Source != "calc")
+                {
+                    <span>@string.Join("・", filled.Where(x => x.IsEstimate).Select(x => $"{x.PayDate.Month}月"))は@(Model.Source == "ledger" ? "賃金台帳CSV" : "給与計算書")が未取込のため、本システムで計算した値です。</span>
+                }
+                @if (Model.Mark && filled.Any(x => x.AdjustmentCount > 0))
+                {
+                    <span>◆ 賃金を修正した月（修正履歴に記録）</span>
+                }
+                @if (marked)
+                {
+                    <span>※ 勤務表の補正を反映した月（補正履歴に記録）</span>
+                }
+            </div>
         </section>
     }
 }

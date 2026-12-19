@@ -139,7 +139,7 @@
                     <div class="stat-chip"><span class="label">深夜残</span><span class="value">@Fmt.Hours(sum.NightOvertimeMinutes)</span></div>
                     <div class="stat-chip"><span class="label">休出</span><span class="value">@Fmt.Hours(sum.HolidayMinutes)</span></div>
                     <div class="stat-chip"><span class="label">合計</span><span class="value">@Fmt.Hours(sum.TotalMinutes)</span></div>
-                    <div class="stat-chip"><span class="label">時間外（月）</span><span class="value @(sum.TotalOvertimeMinutes > 45 * 60 ? "text-danger" : "")">@Fmt.Hours(sum.TotalOvertimeMinutes)</span></div>
+                    <div class="stat-chip"><span class="label">時間外（月）</span><span class="value @(view.Settings.OvertimeMonthHours > 0 && sum.TotalOvertimeMinutes > view.Settings.OvertimeMonthHours * 60 ? "text-danger" : "")">@Fmt.Hours(sum.TotalOvertimeMinutes)</span></div>
                     <div class="stat-chip"><span class="label">要確認</span><span class="value @(sum.WarningCount > 0 ? "text-danger" : "")">@sum.WarningCount 件</span></div>
                     <div class="stat-chip"><span class="label">補正</span><span class="value">@sum.CorrectionCount 件</span></div>
                     <div class="stat-chip"><span class="label">総支給額（計算）</span><span class="value">@Fmt.Yen(current.Wages.FinalTotal)円</span></div>

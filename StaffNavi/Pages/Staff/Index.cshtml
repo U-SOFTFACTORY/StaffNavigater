@@ -1,0 +1,57 @@
+@page
+@model StaffNavi.Pages.Staff.IndexModel
+@{
+    ViewData["Title"] = "スタッフ検索";
+    ViewData["Nav"] = "staff";
+    ViewData["SearchQ"] = Model.Q;
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">スタッフ検索</h1>
+        <div class="page-sub">取り込んだスタッフ全データから、スタッフ番号・氏名・就業先（SS）で検索します</div>
+    </div>
+</div>
+
+<div class="panel">
+    <form method="get" class="d-flex gap-2 mb-3" style="max-width: 520px">
+        <input class="form-control" type="search" name="q" value="@Model.Q" placeholder="スタッフ番号・氏名・カナ・SS" aria-label="検索" />
+        <button class="btn btn-primary text-nowrap" type="submit">@Icons.Svg("search", 16) 検索</button>
+    </form>
+    @if (Model.Items.Count == 0)
+    {
+        <p class="mb-0">@(string.IsNullOrWhiteSpace(Model.Q) ? "スタッフ情報がまだ取り込まれていません。" : $"「{Model.Q}」に該当するスタッフがいません。") スタッフ全データCSVは<a asp-page="/Import/Index">データ取込</a>から取り込めます。</p>
+    }
+    else
+    {
+        <div class="small text-muted mb-2">@Model.Total.ToString("#,0") 名@(Model.Total > Model.Items.Count ? $"（先頭の {Model.Items.Count} 名を表示。条件を追加して絞り込んでください）" : "")</div>
+        <div class="table-wrap">
+            <table class="table table-app">
+                <thead><tr><th>スタッフ番号</th><th>氏名</th><th>ｽﾀｯﾌ区分</th><th>性別</th><th>生年月日</th><th>入社日</th><th>退職日</th><th>就業先（SS）</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var s in Model.Items)
+                    {
+                        var sites = Model.Workplaces.GetValueOrDefault(s.EmployeeNo);
+                        <tr>
+                            <td>@s.EmployeeNo.PadLeft(8, '0')</td>
+                            <td><span class="fw-bold">@s.Name</span><div class="small text-muted">@s.Kana</div></td>
+                            <td>@s.Category</td>
+                            <td>@s.Gender</td>
+                            <td>@s.BirthDate?.ToString("yyyy/MM/dd")</td>
+                            <td>@s.HireDate?.ToString("yyyy/MM/dd")</td>
+                            <td>@(s.RetireDate?.ToString("yyyy/MM/dd") ?? (s.Retired ? "退職" : ""))</td>
+                            <td>@string.Join("／", sites ?? [])</td>
+                            <td class="text-nowrap">
+                                <a class="btn btn-sm btn-outline-primary" asp-page="/Ledger/Index" asp-route-emp="@s.EmployeeNo" asp-route-q="@s.EmployeeNo">賃金台帳</a>
+                                @if (sites != null)
+                                {
+                                    <a class="btn btn-sm btn-outline-primary" asp-page="/Timesheet/Index" asp-route-emp="@s.EmployeeNo" asp-route-q="@s.EmployeeNo">勤務表</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

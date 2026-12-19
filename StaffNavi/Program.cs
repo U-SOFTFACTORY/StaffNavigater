@@ -27,6 +27,7 @@ else
     builder.Services.AddSingleton<LaborRepository, JsonLaborRepository>();
 }
 builder.Services.AddSingleton<LaborService>();
+builder.Services.AddSingleton<WorkTimeService>();
 builder.Services.AddSingleton<CsvImportService>();
 builder.Services.AddSingleton<UserService>();
 

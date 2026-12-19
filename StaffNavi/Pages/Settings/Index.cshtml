@@ -130,6 +130,7 @@
                     <span>時間）</span>
                 </div>
                 <div class="form-text ms-4">加入者なのに基準時間未満、未加入なのに基準時間以上の月を要確認にします（月の途中の入社・退職は対象外）。</div>
+                <div class="form-text mt-2">総労働時間（月@(Model.WorkLimits.MonthlyWorkHours)時間・年@(Model.WorkLimits.YearlyWorkHours.ToString("#,0"))時間）と36協定・特別条項の上限は、<a href="/SnMasters/WorkLimit">労働時間・36協定マスタ</a>で設定します。</div>
                 <div class="note-box mt-3">
                     @Icons.Svg("help", 18)
                     <div>このほか、日ごとの要確認（打刻漏れ・休憩不足・1日12時間超・退職日後の勤務・掛け持ちの重複・掛け持ちの合計8時間超）は常にチェックします。</div>

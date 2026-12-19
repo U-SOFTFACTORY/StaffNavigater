@@ -19,7 +19,7 @@ namespace StaffNavi.Services
     /// </summary>
     public static class StaffNavigatorFormat
     {
-        /// <summary>賃金台帳の記載項目と並び順（先方の賃金台帳Excel「印刷用」シートと同じ）</summary>
+        /// <summary>賃金台帳の記載項目と並び順（スタッフナビゲーターの賃金台帳と同じ）</summary>
         public static readonly LedgerItem[] LedgerItems =
         [
             new("出勤日数", LedgerValueKind.Days, s => s.WorkDays, 1),
@@ -27,9 +27,9 @@ namespace StaffNavi.Services
             new("休出日数", LedgerValueKind.Days, s => s.HolidayWorkDays, 1),
             new("有給日数", LedgerValueKind.Days, s => s.PaidLeaveDays, 1),
             new("遅早日数", LedgerValueKind.Days, s => s.LateEarlyDays, 1),
-            // 「印刷用」シートと同じく、特休と休２（休３と休４）の日数の合計を表示する
-            new("特休/休２", LedgerValueKind.Days, s => s.SpecialLeaveDays + s.Leave2Days, 1),
-            new("休３/休４", LedgerValueKind.Days, s => s.Leave3Days + s.Leave4Days, 1),
+            // スタッフナビゲーターの印刷と同じく「特休の日数/休２の日数」で表示する
+            new("特休/休２", LedgerValueKind.DayPair, s => s.SpecialLeaveDays, 1, Second: s => s.Leave2Days),
+            new("休３/休４", LedgerValueKind.DayPair, s => s.Leave3Days, 1, Second: s => s.Leave4Days),
             new("基本時間", LedgerValueKind.Time, s => s.BasicMinutes, 1),
             new("普通残時間", LedgerValueKind.Time, s => s.OvertimeMinutes, 1),
             new("深夜時間", LedgerValueKind.Time, s => s.NightMinutes, 1),
@@ -83,6 +83,10 @@ namespace StaffNavi.Services
             new("速払金", LedgerValueKind.Yen, s => s.AdvancePayment, 9),
         ];
 
+        /// <summary>印刷・Excelに出す項目。速払金はスタッフナビゲーターの印刷にない行なので、金額があるときだけ出す</summary>
+        public static IEnumerable<LedgerItem> PrintItems(IReadOnlyCollection<LedgerMonth> months) =>
+            LedgerItems.Where(i => i.Label != "速払金" || months.Any(m => m.AdvancePayment != 0));
+
         public static string FormatValue(LedgerItem item, LedgerMonth month) =>
             item.Kind == LedgerValueKind.DayPair
                 ? $"{Fmt.Days(item.Value(month))}/{Fmt.Days(item.Second!(month))}"
@@ -92,7 +96,7 @@ namespace StaffNavi.Services
         {
             LedgerValueKind.Time => $"{(int)value / 60}:{(int)value % 60:00}",
             LedgerValueKind.Yen => value.ToString("#,0"),
-            LedgerValueKind.Days => Fmt.Days(value),
+            LedgerValueKind.Days => item.Label == "有給日数" ? value.ToString("0.0") : Fmt.Days(value),
             _ => value.ToString("0"),
         };
 

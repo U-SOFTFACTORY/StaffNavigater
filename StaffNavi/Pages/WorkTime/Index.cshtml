@@ -1,0 +1,121 @@
+@page
+@model StaffNavi.Pages.WorkTime.IndexModel
+@{
+    ViewData["Title"] = "労働時間チェック";
+    ViewData["Nav"] = "worktime";
+    var s = Model.Settings;
+    var shown = Model.Rows.Take(StaffNavi.Pages.WorkTime.IndexModel.MaxRows).ToList();
+    string Limit(int hours) => hours > 0 ? $"{hours:#,0}時間" : "判定しない";
+    // 超過の色（赤：上限・特別条項の超過、オレンジ：特別条項の範囲内）
+    string Cls(IEnumerable<WorkTimeIssue> issues) => issues.Any(i => i.Severe) ? "wt-severe" : issues.Any() ? "wt-special" : "";
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">労働時間チェック</h1>
+        <div class="page-sub">総労働時間と36協定（特別条項）の上限を超えた月・年を、取り込んだデータから自動で判定します</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-outline-secondary" asp-page="/SnMasters/WorkLimit">@Icons.Svg("settings", 16) 上限の設定</a>
+        @if (Model.Years.Count > 0)
+        {
+            <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-filter="@Model.Filter" asp-route-q="@Model.Q">@Icons.Svg("download", 16) CSV</a>
+        }
+    </div>
+</div>
+
+@if (Model.Years.Count == 0)
+{
+    <div class="panel">
+        <p class="mb-3">労働時間のデータがまだ取り込まれていません。</p>
+        <a class="btn btn-primary" asp-page="/Import/Index">@Icons.Svg("upload", 16) データ取込へ</a>
+    </div>
+    return;
+}
+
+<div class="panel mb-3">
+    <div class="table-responsive">
+        <table class="table table-sm mb-0" style="max-width: 720px">
+            <thead><tr><th>上限</th><th class="text-end">月</th><th class="text-end">年</th></tr></thead>
+            <tbody>
+                <tr><td>総労働時間</td><td class="text-end">@Limit(s.MonthlyWorkHours)</td><td class="text-end">@Limit(s.YearlyWorkHours)</td></tr>
+                <tr><td>時間外労働（36協定）</td><td class="text-end">@Limit(s.OvertimeMonthHours)</td><td class="text-end">@Limit(s.OvertimeYearHours)</td></tr>
+                <tr><td>時間外労働（特別条項）</td><td class="text-end">@Limit(s.SpecialMonthHours)</td><td class="text-end">@Limit(s.SpecialYearHours)</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel">
+    <form method="get" class="d-flex flex-wrap gap-2 mb-3">
+        <select class="form-select w-auto" name="year" onchange="this.form.submit()" aria-label="対象の1年">
+            @foreach (var y in Model.Years)
+            {
+                var from = new DateOnly(y, s.WorkYearStartMonth, 1);
+                <option value="@y" selected="@(y == Model.Year)">@from.ToString("yyyy年M月")～@from.AddMonths(11).ToString("yyyy年M月")</option>
+            }
+        </select>
+        <select class="form-select w-auto" name="filter" onchange="this.form.submit()" aria-label="表示するスタッフ">
+            <option value="over">超過あり（@((Model.SevereCount + Model.SpecialCount).ToString("#,0"))名）</option>
+            <option value="severe" selected="@(Model.Filter == "severe")">総労働時間・特別条項の超過のみ（@Model.SevereCount.ToString("#,0")名）</option>
+            <option value="all" selected="@(Model.Filter == "all")">全員（@Model.StaffCount.ToString("#,0")名）</option>
+        </select>
+        <input class="form-control" style="width: 240px" type="search" name="q" value="@Model.Q" placeholder="氏名・スタッフ番号で絞込" />
+        <button class="btn btn-primary" type="submit">@Icons.Svg("search", 16) 絞り込み</button>
+    </form>
+    <div class="small text-muted mb-2">
+        上段：総労働時間、下段：時間外労働。<span class="wt-severe px-1">赤</span> 総労働時間または特別条項の上限を超過　<span class="wt-special px-1">オレンジ</span> 36協定の上限を超過（特別条項の範囲内）。セルにカーソルを合わせると内容が出ます。
+        @if (Model.Rows.Count > shown.Count)
+        {
+            <span>@Model.Rows.Count.ToString("#,0") 名のうち先頭の @shown.Count 名を表示しています（CSVは全員分を出力します）。</span>
+        }
+    </div>
+    @if (shown.Count == 0)
+    {
+        <p class="mb-0">該当するスタッフはいません。</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-app table-bordered wt-table">
+                <thead>
+                    <tr>
+                        <th>スタッフ</th>
+                        @for (var i = 0; i < 12; i++)
+                        {
+                            <th class="num">@(Model.FirstMonth.AddMonths(i).Month)月</th>
+                        }
+                        <th class="num">年計</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in shown)
+                    {
+                        <tr>
+                            <th class="fw-normal"><span class="fw-bold">@r.Staff.Name</span><div class="small text-muted">@r.Staff.EmployeeNo</div></th>
+                            @foreach (var m in r.Months)
+                            {
+                                if (m == null)
+                                {
+                                    <td></td>
+                                }
+                                else
+                                {
+                                    <td class="num @Cls(m.Issues)" title="@string.Join("\n", m.Issues.Select(x => x.Text))">@Fmt.Hours(m.WorkMinutes)<div class="wt-ot">@Fmt.Hours(m.OvertimeMinutes)</div></td>
+                                }
+                            }
+                            <td class="num fw-bold @Cls(r.YearIssues)" title="@string.Join("\n", r.YearIssues.Select(x => x.Text))">@Fmt.Hours(r.WorkMinutes)<div class="wt-ot">@Fmt.Hours(r.OvertimeMinutes)</div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <div class="note-box mt-3">
+        @Icons.Svg("help", 18)
+        <div>
+            月は就業月（締日の月）です。総労働時間は基本・普通残・深夜・深夜残・休出・その他時間外の合計（有給は含めません）、時間外労働は普通残・深夜残・その他時間外の合計（休出は含めません）です。
+            時間は、入力結果一覧（なければ補正後の勤務表、賃金台帳CSV、給与計算書）の値です。年計は取り込んだ月だけの合計なので、抜けている月があると少なく出ます。
+        </div>
+    </div>
+</div>

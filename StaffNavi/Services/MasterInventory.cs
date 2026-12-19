@@ -42,6 +42,7 @@ namespace StaffNavi.Services
             new("Order", "受注（就業先・就業時間）", Client, true, "随時"),
             new("Assign", "引当者（給与単価・割増）", Client, true, "随時"),
             new("Area", "エリア設定（都道府県 → 支部9エリア）", Client, true, "支部の変更時"),
+            new("WorkLimit", "労働時間・36協定（総労働時間・時間外・特別条項の上限、起算月）", Client, true, "協定の更新時"),
             new("MinWage", "地域別最低賃金", Us, false, "毎年10月ごろ"),
             new("IndustryWage", "特定（産業別）最低賃金", Us + "／対象となる就業先の判定はディーラウンド", true, "毎年12月ごろ"),
             new("ChildSupport", "子ども・子育て支援金率", Us, false, "毎年3月（4月分から）"),

@@ -49,16 +49,15 @@ namespace StaffNavi.Services
         }
 
         /// <summary>
-        /// 賃金台帳（先方の賃金台帳Excel「印刷用」シートと同じセル配置・書式。2026/12/14 にセルごとの書式を突き合わせて合わせた）。
-        /// A列＝項目、B・D・F…X列＝1月～12月（月見出し・支給日・対象期間は2列結合）、Z列＝合計。
-        /// 項目のまとまりの間に高さ6の空き行を2行入れ、2行目の上に極細の罫線（11行目から、速払金が75行目）。A4横・62%。
-        /// 表示形式は「印刷用」と同じく項目ごとに違う（時間＝[h]:mm、一部の金額＝#,##0_ 、それ以外は標準）。
+        /// 賃金台帳（スタッフナビゲーターの「賃金台帳印刷」と同じ書式。2026/12/18 に先方の要望で、先方Excel「印刷用」の様式から変更した）。
+        /// セルの配置は「印刷用」と同じA〜Z列（月は2列ずつ）。ヘッダーに性別・税区分・入社日・住所などを入れ、明朝体・まとまりごとに罫線、A4横1ページに収める。
         /// </summary>
         public static void AddLedgerSheet(XLWorkbook book, int year, StaffMember staff, LedgerMonth?[] columns, string companyName, string? sheetName = null)
         {
-            const string light = "游ゴシック Light";
+            const string gothic = "ＭＳ ゴシック";
+            const XLBorderStyleValues line = XLBorderStyleValues.Hair;
             var ws = book.Worksheets.Add(SheetName(sheetName ?? $"{staff.EmployeeNo}_{staff.Name}"));
-            ws.Style.Font.FontName = "游ゴシック";
+            ws.Style.Font.FontName = "ＭＳ 明朝";
             ws.Style.Font.FontSize = 11;
             ws.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
             ws.Column(1).Width = 26.66;
@@ -68,145 +67,128 @@ namespace StaffNavi.Services
                 ws.Column(3 + m * 2).Width = 3.66;
             }
             ws.Column(26).Width = 12.16;
-            ws.RowHeight = 18.75;
 
-            // 1行目：タイトル（先頭に全角スペース・太字24）、右上（T1:Z1 結合・右寄せ）
-            ws.Row(1).Height = 39.75;
-            ws.Cell("J1").Value = "　賃金台帳";
-            ws.Range("J1:K1").Style.Font.FontSize = 24;
-            ws.Range("J1:K1").Style.Font.Bold = true;
-            ws.Range("T1:Z1").Merge().Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
-            ws.Range("T1:Z1").Style.Font.FontName = light;
-            ws.Row(2).Height = 7.5;
-            ws.Range("J2:K2").Style.Font.FontSize = 16;
+            // 1行目：タイトル（中央）、2行目：出力日時
+            ws.Row(1).Height = 30;
+            var title = ws.Range("A1:Z1").Merge();
+            title.Value = "賃金台帳";
+            title.Style.Font.FontName = gothic;
+            title.Style.Font.FontSize = 22;
+            title.Style.Font.Bold = true;
+            title.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            ws.Row(2).Height = 13.5;
+            ws.Range("T2:Z2").Merge().Value = Clock.Now.ToString("yy/MM/dd HH:mm");
             ws.Range("T2:Z2").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
-            // 3～5行目：スタッフ№・スタッフ名・会社名（4行目の下に極細の罫線）
-            for (var row = 3; row <= 8; row++)
-            {
-                ws.Row(row).Height = 13.5;
-            }
-            ws.Range("A3:Z4").Style.Font.FontName = light;
-            ws.Range("B3:C5").Style.Font.FontName = light;
-            ws.Range("B3:C5").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            ws.Cell("A3").Value = $"スタッフ№：{staff.EmployeeNo}";
-            ws.Cell("A4").Value = $"スタッフ名：{staff.Name}";
-            ws.Range("V4:Z4").Merge().Value = companyName;
-            ws.Range("V4:Z4").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
-            ws.Range("V5:Z5").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
-            ws.Range("A4:Z4").Style.Border.BottomBorder = XLBorderStyleValues.Hair;
+            // 3・4行目：スタッフの情報（右のセルにはみ出して表示する）。4行目の下に罫線
+            ws.Cell("A3").Value = $"ｽﾀｯﾌNo:{staff.EmployeeNo.PadLeft(8, '0')}";
+            ws.Cell("C3").Value = $"性別：{staff.Gender}";
+            ws.Cell("F3").Value = $"税区分：{staff.TaxCategory}";
+            ws.Cell("H3").Value = $"入社日：{staff.HireDate:yyyy/MM/dd}";
+            ws.Cell("L3").Value = $"住所：{(staff.PostalCode != "" ? "〒" + staff.PostalCode : "")} {staff.Address}";
+            ws.Cell("A4").Value = $"ｽﾀｯﾌ名：{staff.Name}";
+            ws.Cell("C4").Value = $"生年月日：{staff.BirthDate:yyyy/MM/dd}";
+            ws.Cell("H4").Value = $"退社日：{staff.RetireDate:yyyy/MM/dd}";
+            ws.Cell("L4").Value = $"TEL:{staff.Phone}";
+            ws.Range("T4:Z4").Merge().Value = companyName;
+            ws.Range("T4:Z4").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            ws.Range("A4:Z4").Style.Border.BottomBorder = line;
             ws.Row(5).Height = 6;
 
-            // 6～8行目：対象年・月見出し、支給日、対象期間
-            ws.Range("A6:Y8").Style.Font.FontName = light;
-            ws.Cell("Z6").Style.Font.FontName = light;
+            // 6～8行目：月・支払日・対象期間
             ws.Cell("A6").Value = $"{year}年1月～{year}年12月給与";
-            ws.Cell("A7").Value = "支給日";
+            ws.Cell("A7").Value = "支払日";
             ws.Cell("A8").Value = "対象期間";
             for (var m = 1; m <= 12; m++)
             {
                 var c = 2 + (m - 1) * 2;
                 var col = columns[m - 1];
-                var head = ws.Range(6, c, 6, c + 1).Merge();
-                head.Value = col?.IsEstimate == true ? $"{m}月(計算)" : $"{m}月";
+                ws.Range(6, c, 6, c + 1).Merge().Value = $"{m}月";
                 var pay = ws.Range(7, c, 7, c + 1).Merge();
-                pay.Style.NumberFormat.Format = "m/d;@";
                 var period = ws.Range(8, c, 8, c + 1).Merge();
                 if (col != null)
                 {
                     pay.Value = col.PayDate.ToDateTime(TimeOnly.MinValue);
+                    pay.Style.NumberFormat.Format = "m/d;@";
                     period.Value = $"{col.PeriodStart:M/d}～{col.PeriodEnd:M/d}";
+                    period.Style.Alignment.ShrinkToFit = true;
                 }
                 ws.Range(6, c, 8, c + 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             }
-            ws.Cell("Z6").Value = "合計";
-            ws.Cell("Z6").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            ws.Cell("Z6").Value = "給与計";
+            ws.Cell("Z6").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
             var filled = columns.Where(c => c != null).Select(c => c!).ToList();
             var r = 9;
             var previous = 0;
-            foreach (var item in StaffNavigatorFormat.LedgerItems)
+            foreach (var item in StaffNavigatorFormat.PrintItems(filled))
             {
                 if (item.Group != previous)
                 {
-                    // まとまりの間の空き行（2行・高さ6）。2行目の上に極細の罫線
+                    // まとまりの間の空き行（2行・高さ6）。2行目の上に罫線
                     ws.Row(r).Height = 6;
                     ws.Row(r + 1).Height = 6;
-                    // 「印刷用」では最初の空き行（9・10行目）の合計列だけ游ゴシック
-                    ws.Range(r, 1, r + 1, r == 9 ? 25 : 26).Style.Font.FontName = light;
-                    ws.Range(r + 1, 1, r + 1, 26).Style.Border.TopBorder = XLBorderStyleValues.Hair;
+                    ws.Range(r + 1, 1, r + 1, 26).Style.Border.TopBorder = line;
                     r += 2;
                 }
                 previous = item.Group;
-                ws.Row(r).Height = 13.5;
-                ws.Range(r, 1, r, 26).Style.Font.FontName = light;
                 ws.Cell(r, 1).Value = item.Label;
-                var format = LedgerFormat(item);
                 for (var m = 1; m <= 12; m++)
                 {
-                    var c = 2 + (m - 1) * 2;
-                    // 値がない月も「印刷用」と同じ表示形式にしておく（金額は2列とも）
-                    if (format != "")
+                    if (columns[m - 1] is { } col)
                     {
-                        ws.Cell(r, c).Style.NumberFormat.Format = format;
+                        SetLedgerValue(ws.Cell(r, 2 + (m - 1) * 2), item, item.Value(col), item.Second?.Invoke(col) ?? 0);
                     }
-                    if (format != "" && item.Kind != LedgerValueKind.Time)
-                    {
-                        ws.Cell(r, c + 1).Style.NumberFormat.Format = format;
-                    }
-                    var col = columns[m - 1];
-                    if (col != null)
-                    {
-                        SetLedgerValue(ws.Cell(r, c), item, item.Value(col));
-                    }
-                }
-                var total = ws.Cell(r, 26);
-                if ((item.Label == "有給日数" ? "0.0" : format) is { Length: > 0 } totalFormat)
-                {
-                    total.Style.NumberFormat.Format = totalFormat;
-                }
-                if (item.Label is "有給日数" or "特休/休２" or "休３/休４")
-                {
-                    total.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
                 }
                 if (filled.Count > 0)
                 {
-                    // 扶養家族人数も「印刷用」と同じく合計する
-                    SetLedgerValue(total, item, filled.Sum(item.Value));
+                    // 扶養家族人数は合計せず、最新の値
+                    SetLedgerValue(ws.Cell(r, 26), item, item.Kind == LedgerValueKind.Count ? item.Value(filled[^1]) : filled.Sum(item.Value), filled.Sum(x => item.Second?.Invoke(x) ?? 0));
                 }
                 r++;
             }
+            foreach (var row in Enumerable.Range(3, r - 3).Where(x => ws.Row(x).Height > 6.5))
+            {
+                ws.Row(row).Height = 13.5;
+            }
 
             ws.SheetView.ZoomScale = 85;
-            ws.ShowGridLines = true;
             ws.PageSetup.PageOrientation = XLPageOrientation.Landscape;
             ws.PageSetup.PaperSize = XLPaperSize.A4Paper;
-            ws.PageSetup.Scale = 62;
-            ws.PageSetup.Margins.Left = 0.31496062992125984;
-            ws.PageSetup.Margins.Right = 0;
-            ws.PageSetup.Margins.Top = 0.35433070866141736;
-            ws.PageSetup.Margins.Bottom = 0;
-            ws.PageSetup.Margins.Header = 0.31496062992125984;
-            ws.PageSetup.Margins.Footer = 0.31496062992125984;
+            // 必ず1ページに収める
+            ws.PageSetup.FitToPages(1, 1);
+            ws.PageSetup.CenterHorizontally = true;
+            ws.PageSetup.Margins.Left = 0.25;
+            ws.PageSetup.Margins.Right = 0.25;
+            ws.PageSetup.Margins.Top = 0.25;
+            ws.PageSetup.Margins.Bottom = 0.25;
+            ws.PageSetup.Margins.Header = 0;
+            ws.PageSetup.Margins.Footer = 0;
             ws.PageSetup.PrintAreas.Add(1, 1, r - 1, 26);
         }
 
-        /// <summary>「印刷用」シートで「#,##0_ 」の表示形式になっている金額の項目（それ以外の金額・日数・人数は標準）</summary>
-        private static readonly HashSet<string> CommaItems =
-        [
-            "休出", "その他時間外手当", "有給手当", "交通費課税", "交通費非課税", "遅早控除", "欠勤控除", "休暇手当", "休暇控除", "その他課税", "その他非課税",
-            "健康保険", "介護保険", "厚生年金", "厚生年金基金", "雇用保険", "社保合計",
-            "所得税", "年調過不足額", "住民税", "控除",
-        ];
-
-        /// <summary>項目の表示形式（「印刷用」シートと同じ）</summary>
-        private static string LedgerFormat(LedgerItem item) =>
-            item.Kind == LedgerValueKind.Time ? "[h]:mm" : CommaItems.Contains(item.Label) ? "#,##0_ " : "";
-
-        /// <summary>賃金台帳のセル（時間は時刻値、金額は円、日数・人数はそのまま。表示形式は呼び出し側で設定）</summary>
-        private static void SetLedgerValue(IXLCell cell, LedgerItem item, decimal value)
+        /// <summary>賃金台帳のセル（時間は時刻値、金額は桁区切り、特休/休２などは「0/0」の文字）</summary>
+        private static void SetLedgerValue(IXLCell cell, LedgerItem item, decimal value, decimal second)
         {
-            cell.Value = item.Kind == LedgerValueKind.Time ? (double)value / 1440 : value;
+            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            switch (item.Kind)
+            {
+                case LedgerValueKind.Time:
+                    cell.Value = (double)value / 1440;
+                    cell.Style.NumberFormat.Format = "[h]:mm";
+                    break;
+                case LedgerValueKind.DayPair:
+                    cell.Value = $"{Fmt.Days(value)}/{Fmt.Days(second)}";
+                    break;
+                case LedgerValueKind.Yen:
+                    cell.Value = value;
+                    cell.Style.NumberFormat.Format = "#,##0";
+                    break;
+                default:
+                    cell.Value = value;
+                    cell.Style.NumberFormat.Format = item.Label == "有給日数" ? "0.0" : "General";
+                    break;
+            }
         }
 
         public static byte[] ToBytes(XLWorkbook book)

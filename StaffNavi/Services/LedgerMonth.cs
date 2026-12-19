@@ -53,6 +53,9 @@ namespace StaffNavi.Services
         public int OtherOvertimeMinutes { get; set; }
         public int PaidLeaveMinutes { get; set; }
         public int LateEarlyMinutes { get; set; }
+        /// <summary>勤務表から作った月の、端数処理をする前の実労働時間・時間外（上限の判定用。上の時間は賃金計算用に端数処理した値）。勤務表以外は null</summary>
+        public int? ActualWorkTime { get; set; }
+        public int? ActualOvertime { get; set; }
 
         public long BasicPay { get; set; }
         public long OvertimePay { get; set; }

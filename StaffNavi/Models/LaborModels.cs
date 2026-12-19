@@ -142,6 +142,10 @@ namespace StaffNavi.Models
         public int ResidentTax { get; set; }
         /// <summary>１日あたり有給時間</summary>
         public decimal PaidLeaveHoursPerDay { get; set; } = 8;
+        /// <summary>郵便番号・住所（住所1〜3をつなげたもの）・電話番号（賃金台帳のヘッダーに印字する）</summary>
+        public string PostalCode { get; set; } = "";
+        public string Address { get; set; } = "";
+        public string Phone { get; set; } = "";
 
         /// <summary>指定日時点の年齢</summary>
         public int? AgeAt(DateOnly date)
@@ -440,5 +444,18 @@ namespace StaffNavi.Models
         public bool CheckSocialInsurance { get; set; } = true;
         /// <summary>社会保険の確認に使う月の労働時間（時間）</summary>
         public int SocialInsuranceHours { get; set; } = 88;
+
+        // ---- 労働時間・36協定の上限（マスタ管理｜労働時間・36協定マスタ。0＝判定しない） ----
+        /// <summary>総労働時間の上限（月・年。時間）</summary>
+        public int MonthlyWorkHours { get; set; } = 218;
+        public int YearlyWorkHours { get; set; } = 1560;
+        /// <summary>36協定の時間外労働の上限（月・年。時間）</summary>
+        public int OvertimeMonthHours { get; set; } = 45;
+        public int OvertimeYearHours { get; set; } = 360;
+        /// <summary>36協定の特別条項の上限（月・年。時間）</summary>
+        public int SpecialMonthHours { get; set; } = 60;
+        public int SpecialYearHours { get; set; } = 720;
+        /// <summary>年間の集計を始める月（36協定の起算月。就業月）</summary>
+        public int WorkYearStartMonth { get; set; } = 4;
     }
 }

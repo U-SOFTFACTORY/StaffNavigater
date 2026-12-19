@@ -371,6 +371,7 @@ namespace StaffNavi.Services
         /// 月単位の要確認。
         /// ・受注の単価が、就業先の都道府県の最低賃金（その月の勤務日に適用されるもの）を下回る
         /// ・社会保険の加入状況と月の労働時間が合わない（加入者なのに基準時間未満、未加入なのに基準時間以上）
+        /// ・総労働時間・時間外労働が、労働時間・36協定マスタの月の上限を超える
         /// </summary>
         private static void CheckMonth(StaffMonth staffMonth, MonthView view)
         {
@@ -400,6 +401,8 @@ namespace StaffNavi.Services
                     staffMonth.MonthWarnings.Add($"社会保険の未加入者ですが、月の労働時間が{settings.SocialInsuranceHours}時間以上です（{Fmt.Hours(minutes)}）。加入漏れの可能性があります");
                 }
             }
+            // 総労働時間・36協定（特別条項）の月の上限。年の累計は「労働時間チェック」画面で判定する
+            staffMonth.MonthWarnings.AddRange(WorkTimeService.JudgeMonth(settings, staffMonth.Summary.WorkMinutes, staffMonth.Summary.TotalOvertimeMinutes).Select(i => i.Text));
             CheckInsurance(staffMonth, view);
         }
 

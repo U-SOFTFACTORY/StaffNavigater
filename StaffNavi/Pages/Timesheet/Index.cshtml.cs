@@ -187,9 +187,7 @@ namespace StaffNavi.Pages.Timesheet
         private static bool Matches(StaffMonth s, string q)
         {
             var key = q.Replace(" ", "").Replace("　", "");
-            return s.Staff.Name.Replace(" ", "").Contains(key) ||
-                s.Staff.Kana.Replace(" ", "").Contains(key) ||
-                s.Staff.EmployeeNo.Contains(key) ||
+            return StaffSearch.Matches(s.Staff, q) ||
                 s.Sheets.Any(x => x.Order.Workplace.Contains(key) || x.Order.OrderNo.Contains(key));
         }
     }

@@ -1,5 +1,5 @@
-@* スタッフ・SSの検索ボックス（上部ヘッダ、マスタ管理では右側のパネルに表示） *@
-<form class="topbar-search" method="get" action="/Timesheet/Index">
+@* スタッフ・SSの検索ボックス（上部ヘッダ、マスタ管理では右側のパネルに表示）。結果はスタッフ検索の画面に出す *@
+<form class="topbar-search" method="get" action="/Staff/Index">
     @Icons.Svg("search", 16)
-    <input type="search" name="q" placeholder="スタッフ名・スタッフ番号・SSで検索..." aria-label="検索" />
+    <input type="search" name="q" value="@ViewData["SearchQ"]" placeholder="スタッフ名・スタッフ番号・SSで検索..." aria-label="検索" />
 </form>

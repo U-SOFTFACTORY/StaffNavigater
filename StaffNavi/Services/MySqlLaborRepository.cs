@@ -303,13 +303,15 @@ namespace StaffNavi.Services
             "batch_id", "employee_no", "name", "kana", "gender", "birth_date", "category", "employment_form", "hire_date", "retired", "retire_date",
             "health_insured", "health_grade", "pension_insured", "pension_grade", "care_insured", "employment_insured", "insurance_prefecture",
             "tax_category", "dependents", "resident_tax", "paid_leave_hours_per_day",
+            // 003_staff_address.sql で追加した列
+            "postal_code", "address", "phone",
         ];
 
         private static object?[] StaffRow(string batchId, StaffMember s) =>
         [
             batchId, s.EmployeeNo, s.Name, s.Kana, s.Gender, s.BirthDate, s.Category, s.EmploymentForm, s.HireDate, s.Retired, s.RetireDate,
             s.HealthInsured, s.HealthGrade, s.PensionInsured, s.PensionGrade, s.CareInsured, s.EmploymentInsured, s.InsurancePrefecture,
-            s.TaxCategory, s.Dependents, s.ResidentTax, s.PaidLeaveHoursPerDay,
+            s.TaxCategory, s.Dependents, s.ResidentTax, s.PaidLeaveHoursPerDay, s.PostalCode, s.Address, s.Phone,
         ];
 
         private List<StaffMember> QueryStaff(string where, params (string Name, object? Value)[] parameters) => Query(
@@ -322,6 +324,7 @@ namespace StaffNavi.Services
                 HealthInsured = r.GetBoolean(10), HealthGrade = r.GetInt32(11), PensionInsured = r.GetBoolean(12), PensionGrade = r.GetInt32(13),
                 CareInsured = r.GetBoolean(14), EmploymentInsured = r.GetBoolean(15), InsurancePrefecture = r.GetString(16),
                 TaxCategory = r.GetString(17), Dependents = r.GetInt32(18), ResidentTax = r.GetInt32(19), PaidLeaveHoursPerDay = r.GetDecimal(20),
+                PostalCode = r.GetString(21), Address = r.GetString(22), Phone = r.GetString(23),
             }, parameters);
 
         // =================================================================

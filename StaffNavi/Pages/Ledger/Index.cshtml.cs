@@ -54,11 +54,10 @@ namespace StaffNavi.Pages.Ledger
             Workplaces = labor.GetStaffWorkplaces();
             Sites = Workplaces.Values.SelectMany(x => x).Distinct().Order().ToList();
             var book = labor.GetLedgerBook(Year.Value, source: LedgerSource);
-            var key = Q?.Replace(" ", "").Replace("　", "") ?? "";
             // 賃金台帳はその年に支給のあったスタッフが対象
             StaffList = labor.LedgerStaff(book)
                 .Where(s => string.IsNullOrEmpty(Site) || Workplaces.GetValueOrDefault(s.EmployeeNo)?.Contains(Site) == true)
-                .Where(s => key == "" || s.Name.Replace(" ", "").Contains(key) || s.EmployeeNo.Contains(key))
+                .Where(s => StaffSearch.Matches(s, Q))
                 .OrderBy(s => s.EmployeeNo.PadLeft(8, '0'))
                 .ToList();
             Current = StaffList.FirstOrDefault(s => s.EmployeeNo == Emp) ?? StaffList.FirstOrDefault();

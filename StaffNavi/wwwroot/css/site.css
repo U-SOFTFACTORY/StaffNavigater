@@ -386,3 +386,9 @@ textarea.sn-in { height: auto; }
 .op-no { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--primary-soft); color: #1856b8; font-size: .85rem; }
 .op-body { font-size: .875rem; padding-left: 2rem; }
 .op-body > div + div { margin-top: .15rem; }
+
+/* 労働時間チェック */
+.wt-table .wt-ot { font-size: .8em; color: #64748b; }
+.wt-severe { background: #fde4e4 !important; color: #b42318; }
+.wt-special { background: #fff1d6 !important; color: #9a6200; }
+.wt-severe .wt-ot, .wt-special .wt-ot { color: inherit; }
