@@ -14,12 +14,27 @@ namespace StaffNavi.Pages.Output
         public Dictionary<string, HashSet<string>> Workplaces { get; private set; } = [];
         public List<OperationLog> RecentOutputs { get; private set; } = [];
 
+        /// <summary>出力できるデータがなく、出力画面から戻された場合に true</summary>
+        [BindProperty(SupportsGet = true)]
+        public bool NoData { get; set; }
+
+        /// <summary>賃金台帳CSVを取り込んでいるか（作成元の初期値に使う）</summary>
+        public bool HasSnLedger { get; private set; }
+
         public void OnGet()
         {
             Months = labor.GetMonths();
             Years = labor.GetYears();
             Workplaces = labor.GetStaffWorkplaces();
-            Staff = repo.GetStaff().Where(s => Workplaces.ContainsKey(s.EmployeeNo)).OrderBy(s => s.EmployeeNo.PadLeft(8, '0')).ToList();
+            HasSnLedger = labor.HasSnLedger();
+            // 対象者：タイムシートのある人と、賃金台帳のデータがある人（タイムシートを取り込まない運用でも選べるようにする）
+            var all = repo.GetStaff();
+            var known = all.Select(s => s.EmployeeNo).ToHashSet();
+            var ledger = labor.GetSnLedgerMonths();
+            var targets = ledger.Keys.Select(k => k.Emp).Concat(Workplaces.Keys).ToHashSet();
+            Staff = all.Where(s => targets.Contains(s.EmployeeNo) || (!HasSnLedger && Months.Count == 0))
+                .Concat(ledger.Where(x => !known.Contains(x.Key.Emp)).GroupBy(x => x.Key.Emp).Select(g => new StaffMember { EmployeeNo = g.Key, Name = g.First().Value.Name }))
+                .OrderBy(s => s.EmployeeNo.PadLeft(8, '0')).ToList();
             Sites = Workplaces.Values.SelectMany(x => x).Distinct().Order().ToList();
             RecentOutputs = repo.GetLogs().Where(l => l.Category == "資料出力").OrderByDescending(l => l.At).Take(8).ToList();
         }

@@ -5,6 +5,9 @@
     ViewData["Nav"] = "dashboard";
     var latest = Model.Latest;
     var now = Clock.Now;
+    // タイムシートを取り込まない運用では、入力結果一覧・賃金台帳CSVの労働時間から表示する
+    var staffMonth = latest != null ? Fmt.Month(latest.Month) : Model.LatestWorkMonth is { } wm ? $"{wm:yyyy年M月}" : null;
+    var alertCount = Model.Alerts.Count + Model.MonthAlerts.Count;
 }
 
 <div class="page-head">
@@ -20,9 +23,16 @@
         <div class="kpi">
             <span class="kpi-icon green">@Icons.Svg("users", 28)</span>
             <div>
-                <div class="kpi-label">勤務スタッフ数@(latest != null ? $"（{Fmt.Month(latest.Month)}）" : "")</div>
-                <div class="kpi-value">@Model.StaffCount<small>名</small></div>
-                <div class="kpi-note">@Model.SiteCount SS／掛け持ち @Model.MultiSiteCount 名</div>
+                <div class="kpi-label">勤務スタッフ数@(staffMonth != null ? $"（{staffMonth}）" : "")</div>
+                <div class="kpi-value">@($"{Model.StaffCount:N0}")<small>名</small></div>
+                @if (latest != null)
+                {
+                    <div class="kpi-note">@Model.SiteCount SS／掛け持ち @Model.MultiSiteCount 名</div>
+                }
+                else if (staffMonth != null)
+                {
+                    <div class="kpi-note">労働時間の記録がある人数</div>
+                }
             </div>
         </div>
     </div>
@@ -31,8 +41,16 @@
             <span class="kpi-icon blue">@Icons.Svg("database", 28)</span>
             <div>
                 <div class="kpi-label">取込済みデータ</div>
-                <div class="kpi-value">@Model.MonthCount<small>か月分</small></div>
-                <div class="kpi-note">タイムシート（最新：@(latest != null ? Fmt.Month(latest.Month) : "なし")）／給与計算書 @Model.PayrollCount か月</div>
+                @if (latest != null)
+                {
+                    <div class="kpi-value">@Model.MonthCount<small>か月分</small></div>
+                    <div class="kpi-note">タイムシート（最新：@Fmt.Month(latest.Month)）／給与計算書 @Model.PayrollCount か月</div>
+                }
+                else
+                {
+                    <div class="kpi-value">@(Model.Conditions?.Months.Count ?? 0)<small>か月分</small></div>
+                    <div class="kpi-note">入力結果一覧（最新：@(Model.Conditions?.Latest is { } c ? Fmt.Month(c) : "なし")）／賃金台帳 @(Model.SnLedger?.Months.Count ?? 0) か月</div>
+                }
             </div>
         </div>
     </div>
@@ -51,7 +69,14 @@
             <span class="kpi-icon red">@Icons.Svg("alert", 28)</span>
             <div>
                 <div class="kpi-label">要確認データ</div>
-                <div class="kpi-value">@(Model.Alerts.Count + Model.MonthAlerts.Count)<small>件</small></div>
+                @if (latest != null)
+                {
+                    <div class="kpi-value">@alertCount<small>件</small></div>
+                }
+                else
+                {
+                    <div class="kpi-value">@($"{Model.OverCount:N0}")<small>名</small></div>
+                }
                 <a class="kpi-note" href="#alerts">内容を確認 →</a>
             </div>
         </div>
@@ -104,11 +129,19 @@
         <h2>要確認データ @(latest != null ? $"（{Fmt.Month(latest.Month)}）" : "")</h2>
         <a class="more" asp-page="/Timesheet/Index">勤務表を開く →</a>
     </div>
-    @if (Model.Alerts.Count + Model.MonthAlerts.Count == 0)
+    @if (Model.OverCount > 0)
+    {
+        <div class="d-flex align-items-center gap-2 flex-wrap @(alertCount > 0 ? "mb-3" : "")">
+            <span class="pill pill-red">労働時間の上限超過</span>
+            <span><strong>@($"{Model.OverCount:N0}")名</strong>（@($"{Model.WorkYearFirst:yyyy年M月}")から1年。うち、総労働時間または特別条項の上限を超過 @($"{Model.SevereCount:N0}")名）</span>
+            <a class="btn btn-sm btn-outline-primary ms-auto" asp-page="/WorkTime/Index">労働時間チェックを開く</a>
+        </div>
+    }
+    @if (alertCount + Model.OverCount == 0)
     {
         <p class="text-muted mb-0">@Icons.Svg("check-circle", 18) 要確認データはありません。</p>
     }
-    else
+    else if (alertCount > 0)
     {
         <div class="table-wrap">
             <table class="table table-app">

@@ -6,6 +6,12 @@
     ViewData["SnKey"] = "Assign";
     var s = Repo.GetSettings();
     var orders = Repo.GetOrders().OrderBy(o => o.OrderNo).ToList();
+    if (orders.Count == 0)
+    {
+        // 受注データがない場合は案内だけを表示する
+        <partial name="_NoOrders" />
+        return;
+    }
     var o = orders.FirstOrDefault(x => x.OrderNo == HttpContext.Request.Query["order"].ToString()) ?? orders.First();
     var view = Labor.GetMonth(null);
     var assigned = view?.Staff.Where(sm => sm.Sheets.Any(sh => sh.Order.OrderNo == o.OrderNo)).Select(sm => sm.Staff).ToList() ?? [];

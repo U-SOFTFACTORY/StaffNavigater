@@ -37,8 +37,7 @@ namespace StaffNavi.Pages.WorkTime
             {
                 return;
             }
-            var current = WorkTimeService.YearOf(DateOnly.FromDateTime(Clock.Now.DateTime), Settings.WorkYearStartMonth);
-            Year = Year != null && Years.Contains(Year.Value) ? Year : Years.FirstOrDefault(y => y <= current, Years[0]);
+            Year = Year != null && Years.Contains(Year.Value) ? Year : workTime.DefaultYear(Years);
             var all = workTime.GetYear(Year.Value);
             StaffCount = all.Count;
             SevereCount = all.Count(r => r.HasSevere);

@@ -3,6 +3,9 @@
 @{
     ViewData["Title"] = "提出資料出力";
     ViewData["Nav"] = "output";
+    // 勤務表・勤務実績集計表はタイムシートが必要。賃金台帳は賃金台帳CSV・入力結果一覧だけでも出力できる
+    var hasMonths = Model.Months.Count > 0;
+    var defaultSource = Model.HasSnLedger ? "ledger" : "calc";
 }
 
 <div class="page-head">
@@ -16,9 +19,13 @@
     <div class="col-xl-7">
         <div class="panel">
             <div class="panel-title"><h2>出力条件</h2></div>
-            @if (Model.Months.Count == 0)
+            @if (Model.NoData)
             {
-                <p class="mb-0">勤怠データがまだ取り込まれていません。</p>
+                <div class="alert alert-warning py-2">指定した条件に合うデータがありません。対象年・作成元・対象者を変えて、もう一度出力してください。</div>
+            }
+            @if (!hasMonths && Model.Years.Count == 0)
+            {
+                <p class="mb-0">出力できるデータがまだ取り込まれていません。</p>
             }
             else
             {
@@ -28,20 +35,20 @@
                         <div class="row g-2">
                             <div class="col-md-4">
                                 <label class="tile h-100">
-                                    <span class="tile-head"><input class="form-check-input mt-0" type="radio" name="type" value="timesheet" checked /> 勤務表（出勤簿）</span>
-                                    <span class="tile-sub">受注ごとの勤務表（実績）の様式</span>
+                                    <span class="tile-head"><input class="form-check-input mt-0" type="radio" name="type" value="timesheet" checked="@hasMonths" disabled="@(!hasMonths)" /> 勤務表（出勤簿）</span>
+                                    <span class="tile-sub">受注ごとの勤務表（実績）の様式@(hasMonths ? "" : "（タイムシートの取込が必要です）")</span>
                                 </label>
                             </div>
                             <div class="col-md-4">
                                 <label class="tile h-100">
-                                    <span class="tile-head"><input class="form-check-input mt-0" type="radio" name="type" value="ledger" /> 賃金台帳</span>
+                                    <span class="tile-head"><input class="form-check-input mt-0" type="radio" name="type" value="ledger" checked="@(!hasMonths)" /> 賃金台帳</span>
                                     <span class="tile-sub">先方の賃金台帳Excelと同じ様式（支給月別・1年分）</span>
                                 </label>
                             </div>
                             <div class="col-md-4">
                                 <label class="tile h-100">
-                                    <span class="tile-head"><input class="form-check-input mt-0" type="radio" name="type" value="summary" /> 勤務実績集計表</span>
-                                    <span class="tile-sub">対象者全員の月間集計</span>
+                                    <span class="tile-head"><input class="form-check-input mt-0" type="radio" name="type" value="summary" disabled="@(!hasMonths)" /> 勤務実績集計表</span>
+                                    <span class="tile-sub">対象者全員の月間集計@(hasMonths ? "" : "（タイムシートの取込が必要です）")</span>
                                 </label>
                             </div>
                         </div>
@@ -61,15 +68,15 @@
                             <select class="form-select" name="year" disabled>
                                 @foreach (var y in Model.Years)
                                 {
-                                    <option value="@y">@(y)年</option>
+                                    <option value="@y" selected="@(y == Clock.Now.Year)">@(y)年</option>
                                 }
                             </select>
                         </div>
                         <div class="col-md-6" data-for="ledger" style="display: none">
                             <label class="form-label">作成元</label>
                             <select class="form-select" name="source" disabled>
-                                <option value="ledger">賃金台帳CSV（スタッフナビゲーター）</option>
-                                <option value="calc">このシステムで計算する（補正・修正後）</option>
+                                <option value="ledger" selected="@(defaultSource == "ledger")">賃金台帳CSV（スタッフナビゲーター）</option>
+                                <option value="calc" selected="@(defaultSource == "calc")">このシステムで計算する（補正・修正後）</option>
                                 <option value="payroll">給与計算書（スタッフナビゲーター）</option>
                             </select>
                         </div>
@@ -89,7 +96,7 @@
                                 <option value="">選択した就業先の全員</option>
                                 @foreach (var s in Model.Staff)
                                 {
-                                    <option value="@s.EmployeeNo" data-site="@string.Join("|", Model.Workplaces[s.EmployeeNo])">@s.Name（@s.EmployeeNo）</option>
+                                    <option value="@s.EmployeeNo" data-site="@string.Join("|", Model.Workplaces.GetValueOrDefault(s.EmployeeNo) ?? [])">@s.Name（@s.EmployeeNo）</option>
                                 }
                             </select>
                         </div>
@@ -104,12 +111,16 @@
                     <div class="mt-4">
                         <button class="btn btn-primary px-4" type="submit">@Icons.Svg("printer", 16) 出力画面を開く</button>
                         <span class="small text-muted ms-2">別タブで開きます。印刷画面から「PDFに保存」を選ぶとPDFで保存できます。</span>
+                        @if (Model.Staff.Count > 200)
+                        {
+                            <div class="small text-danger mt-2" data-for="ledger">賃金台帳は、対象者を選んで出力してください。全員分（約@($"{Model.Staff.Count:N0}")名）を一度に開くと、ブラウザが固まることがあります。全員分が必要な場合は、下の「データ出力（CSV・Excel）」を使ってください。</div>
+                        }
                     </div>
                 </form>
             }
         </div>
 
-        @if (Model.Months.Count > 0)
+        @if (Model.Years.Count > 0)
         {
             <div class="panel">
                 <div class="panel-title"><h2>データ出力（CSV・Excel）</h2></div>
@@ -124,7 +135,7 @@
                                     <select class="form-select form-select-sm" name="year">
                                         @foreach (var y in Model.Years)
                                         {
-                                            <option value="@y">@(y)年</option>
+                                            <option value="@y" selected="@(y == Clock.Now.Year)">@(y)年</option>
                                         }
                                     </select>
                                 </div>
@@ -139,8 +150,8 @@
                                 </div>
                                 <div class="col-12">
                                     <select class="form-select form-select-sm" name="source">
-                                        <option value="ledger">賃金台帳CSV（スタッフナビゲーター）</option>
-                                        <option value="calc">このシステムで計算する（補正・修正後）</option>
+                                        <option value="ledger" selected="@(defaultSource == "ledger")">賃金台帳CSV（スタッフナビゲーター）</option>
+                                        <option value="calc" selected="@(defaultSource == "calc")">このシステムで計算する（補正・修正後）</option>
                                         <option value="payroll">給与計算書（スタッフナビゲーター）</option>
                                     </select>
                                 </div>
@@ -152,6 +163,8 @@
                             </div>
                         </form>
                     </div>
+                    @if (hasMonths)
+                    {
                     <div class="col-md-6">
                         <form method="get" class="tile h-100" asp-page="/Timesheet/Index">
                             <input type="hidden" name="handler" value="Csv" />
@@ -183,9 +196,13 @@
                             </div>
                         </form>
                     </div>
+                    }
                 </div>
             </div>
+        }
 
+        @if (hasMonths)
+        {
             <div class="panel">
                 <div class="panel-title"><h2>スタッフナビゲーターに戻す勤怠データCSV <span class="pill pill-gray fw-normal">現在の運用では使用しません</span></h2></div>
                 <p class="small text-muted">現在は、スタッフナビゲーターから取り込んだデータをもとに本システムを並行稼働させる運用のため、補正結果はスタッフナビゲーターに戻しません。将来、戻す運用にする場合に備えて、スタッフナビゲーターの「給与管理｜勤怠データCSVファイル取込」の形式（Shift_JIS）で出力できるようにしています。</p>
@@ -251,7 +268,7 @@
                 });
                 var site = form.site.value;
                 Array.prototype.forEach.call(form.emp.options, function (o) {
-                    o.hidden = !!(site && o.dataset.site && o.dataset.site.split("|").indexOf(site) < 0);
+                    o.hidden = !!(site && o.value && o.dataset.site.split("|").indexOf(site) < 0);
                 });
                 if (form.emp.selectedOptions[0] && form.emp.selectedOptions[0].hidden) form.emp.value = '';
             }

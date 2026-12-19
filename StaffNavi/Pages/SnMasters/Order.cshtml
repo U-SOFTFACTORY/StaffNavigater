@@ -5,6 +5,12 @@
     Layout = "_SnLayout";
     ViewData["SnKey"] = "Order";
     var orders = Repo.GetOrders().OrderBy(o => o.OrderNo).ToList();
+    if (orders.Count == 0)
+    {
+        // 受注データがない場合は案内だけを表示する
+        <partial name="_NoOrders" />
+        return;
+    }
     var no = HttpContext.Request.Query["order"].ToString();
     var o = orders.FirstOrDefault(x => x.OrderNo == no) ?? orders.First();
     var idx = orders.IndexOf(o);

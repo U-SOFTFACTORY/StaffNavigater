@@ -65,7 +65,7 @@ namespace StaffNavi.Pages.Output
                     .ToList();
                 if (Ledgers.Count == 0)
                 {
-                    return NotFound();
+                    return RedirectToPage("/Output/Index", new { NoData = true });
                 }
             }
             else
@@ -75,7 +75,7 @@ namespace StaffNavi.Pages.Output
                 View = labor.GetMonth(Month);
                 if (View == null)
                 {
-                    return NotFound();
+                    return RedirectToPage("/Output/Index", new { NoData = true });
                 }
                 period = Fmt.Month(View.Month);
                 MonthStaff = View.Staff

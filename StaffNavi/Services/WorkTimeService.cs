@@ -79,6 +79,13 @@ namespace StaffNavi.Services
                 .Distinct().OrderDescending().ToList();
         }
 
+        /// <summary>初期表示の年度（今日を含む年度。データがなければ、それより前の最新の年度）</summary>
+        public int DefaultYear(List<int> years)
+        {
+            var current = YearOf(DateOnly.FromDateTime(Clock.Now.DateTime), repo.GetSettings().WorkYearStartMonth);
+            return years.FirstOrDefault(y => y <= current, years[0]);
+        }
+
         /// <summary>入力結果一覧の1行（スタッフ×受注）の時間だけを抜き出したもの</summary>
         private record ConditionTime(string EmployeeNo, string OrderNo, int LineNo, string Name, DateOnly CloseDate, int Work, int Overtime);
 
