@@ -79,6 +79,29 @@ namespace StaffNavi.Services
                 .Distinct().OrderDescending().ToList();
         }
 
+        /// <summary>入力結果一覧の1行（スタッフ×受注）の時間だけを抜き出したもの</summary>
+        private record ConditionTime(string EmployeeNo, string OrderNo, int LineNo, string Name, DateOnly CloseDate, int Work, int Overtime);
+
+        /// <summary>
+        /// 取込ごとの入力結果一覧の時間（キャッシュ）。1か月約4,000行・全列の読み込みに数秒かかるため、一度読んだ取込は時間だけをメモリに保持する
+        /// （取込データは確定後に変わらない。上限の設定・補正・スタッフ情報はキャッシュしないので、変更はすぐ反映される）。
+        /// </summary>
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<ConditionTime>> conditionTimes = new();
+
+        private List<ConditionTime> ConditionTimesOf(ImportBatch batch, List<ImportBatch> batches) => conditionTimes.GetOrAdd(batch.Id, id =>
+        {
+            // 削除された取込のキャッシュは捨てる
+            foreach (var old in conditionTimes.Keys.Except(batches.Select(b => b.Id)).ToList())
+            {
+                conditionTimes.TryRemove(old, out _);
+            }
+            return repo.GetBatchData(id).Conditions.Select(c =>
+            {
+                var (work, overtime) = ConditionLedger.WorkTime(c);
+                return new ConditionTime(c.EmployeeNo, c.OrderNo, c.LineNo, c.StaffName, c.CloseDate, work, overtime);
+            }).ToList();
+        });
+
         /// <summary>
         /// 1年分（起算月から12か月。就業月）の労働時間。
         /// 値はこのシステムで計算した台帳（入力結果一覧、なければ補正後の勤務表）を使い、時間のない月は勤務表、賃金台帳CSV、給与計算書の順に補う。
@@ -89,57 +112,65 @@ namespace StaffNavi.Services
             var first = new DateOnly(year, settings.WorkYearStartMonth, 1);
             var staff = repo.GetStaff().ToDictionary(s => s.EmployeeNo);
             var rows = new Dictionary<string, WorkTimeRow>();
-            // 台帳はあるが時間が入っていない月（時間の列がない入力結果一覧など）。0時間とはみなさず、ほかの取込で補う
-            var noTime = new HashSet<int>();
-
-            void Put(string emp, LedgerMonth? ledger)
+            void PutTime(string emp, string name, DateOnly month, int work, int overtime, string source)
             {
-                if (ledger == null)
+                var index = (month.Year - first.Year) * 12 + month.Month - first.Month;
+                // 時間が入っていない月（時間の列がない入力結果一覧など）は0時間とはみなさず、ほかの取込で補う
+                if (index is < 0 or > 11 || work == 0)
                 {
-                    return;
-                }
-                var index = (ledger.PeriodEnd.Year - first.Year) * 12 + ledger.PeriodEnd.Month - first.Month;
-                if (index is < 0 or > 11)
-                {
-                    return;
-                }
-                var work = ledger.ActualWorkTime ?? ledger.BasicMinutes + ledger.OvertimeMinutes + ledger.NightMinutes + ledger.NightOvertimeMinutes + ledger.HolidayMinutes + ledger.OtherOvertimeMinutes;
-                if (work == 0)
-                {
-                    noTime.Add(index);
                     return;
                 }
                 if (!rows.TryGetValue(emp, out var row))
                 {
-                    rows[emp] = row = new WorkTimeRow { Staff = staff.GetValueOrDefault(emp) ?? new StaffMember { EmployeeNo = emp, Name = ledger.Name } };
+                    rows[emp] = row = new WorkTimeRow { Staff = staff.GetValueOrDefault(emp) ?? new StaffMember { EmployeeNo = emp, Name = name } };
                 }
                 // 先に入れた値（このシステムの計算）を優先する
-                row.Months[index] ??= new WorkTimeMonth
-                {
-                    WorkMinutes = work,
-                    OvertimeMinutes = ledger.ActualOvertime ?? ledger.OvertimeMinutes + ledger.NightOvertimeMinutes + ledger.OtherOvertimeMinutes,
-                    Source = ledger.Source,
-                };
+                row.Months[index] ??= new WorkTimeMonth { WorkMinutes = work, OvertimeMinutes = overtime, Source = source };
             }
 
-            // 就業月の給与は翌月支給なので、支給年は2年にまたがることがある
-            var payYears = new[] { first.AddMonths(1).Year, first.AddMonths(12).Year }.Distinct().ToList();
-            var hasPayroll = repo.GetBatches().Any(b => b.Kind == ImportKind.Payroll);
-            foreach (var payYear in payYears)
+            void Put(string emp, LedgerMonth? ledger)
             {
-                foreach (var (emp, months) in labor.GetLedgerBook(payYear, employeeNo))
+                if (ledger != null)
                 {
-                    Array.ForEach(months, m => Put(emp, m));
+                    PutTime(emp, ledger.Name, ledger.PeriodEnd,
+                        ledger.ActualWorkTime ?? ledger.BasicMinutes + ledger.OvertimeMinutes + ledger.NightMinutes + ledger.NightOvertimeMinutes + ledger.HolidayMinutes + ledger.OtherOvertimeMinutes,
+                        ledger.ActualOvertime ?? ledger.OvertimeMinutes + ledger.NightOvertimeMinutes + ledger.OtherOvertimeMinutes,
+                        ledger.Source);
                 }
-                var workMonths = labor.GetMonths();
-                foreach (var month in noTime.Select(i => first.AddMonths(i).ToString("yyyy-MM")).Where(workMonths.Contains).ToList())
+            }
+
+            var monthKeys = Enumerable.Range(0, 12).Select(i => first.AddMonths(i).ToString("yyyy-MM")).ToHashSet();
+            var batches = repo.GetBatches();
+
+            // 1. 入力結果一覧（賃金の計算はせず、時間だけを使う）。同じスタッフ・受注は後から取り込んだ行を使う（LaborService.GetConditions と同じ）
+            foreach (var monthBatches in batches.Where(b => b.Kind == ImportKind.Conditions && b.TargetMonth != null && monthKeys.Contains(b.TargetMonth)).GroupBy(b => b.TargetMonth))
+            {
+                var lines = new Dictionary<(string, string), ConditionTime>();
+                foreach (var line in monthBatches.OrderBy(b => b.ImportedAt).SelectMany(b => ConditionTimesOf(b, batches)))
                 {
-                    var view = labor.Build(month);
-                    foreach (var s in view.Staff.Where(s => employeeNo == null || s.Staff.EmployeeNo == employeeNo))
-                    {
-                        Put(s.Staff.EmployeeNo, LaborCalculator.Estimate(s, view));
-                    }
+                    lines[(line.EmployeeNo, line.OrderNo)] = line;
                 }
+                foreach (var g in lines.Values.Where(l => employeeNo == null || l.EmployeeNo == employeeNo).GroupBy(l => l.EmployeeNo))
+                {
+                    var top = g.MinBy(l => l.LineNo)!;
+                    PutTime(g.Key, top.Name, top.CloseDate, g.Sum(l => l.Work), g.Sum(l => l.Overtime), "入力結果一覧");
+                }
+            }
+
+            // 2. 補正後の勤務表
+            foreach (var month in labor.GetMonths().Where(monthKeys.Contains))
+            {
+                var view = labor.Build(month);
+                foreach (var s in view.Staff.Where(s => employeeNo == null || s.Staff.EmployeeNo == employeeNo))
+                {
+                    Put(s.Staff.EmployeeNo, LaborCalculator.Estimate(s, view));
+                }
+            }
+
+            // 3. 賃金台帳CSV、4. 給与計算書。就業月の給与は翌月支給なので、支給年は2年にまたがることがある
+            var hasPayroll = batches.Any(b => b.Kind == ImportKind.Payroll);
+            foreach (var payYear in new[] { first.AddMonths(1).Year, first.AddMonths(12).Year }.Distinct())
+            {
                 foreach (var ((emp, _), ledger) in labor.GetSnLedgerMonths(employeeNo, payYear))
                 {
                     Put(emp, ledger);

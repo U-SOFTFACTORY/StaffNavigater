@@ -4,6 +4,8 @@
     var screen = SnScreens.Get((string)ViewData["SnKey"]!);
     ViewData["Title"] = screen.Title;
     ViewData["Nav"] = "masters";
+    // 保存できる画面（それ以外は画面イメージ）
+    var editable = screen.Key is "Area" or "WorkLimit";
 }
 
 @* 画面をなるべく上に出すため、見出しは1行にし、説明・マニュアルページ等は右側のパネルにまとめる *@
@@ -22,7 +24,11 @@
             <div><span class="label">SNのメニュー</span>@screen.Menu</div>
             <div><span class="label">マニュアル</span>@screen.ManualPage</div>
             <div class="text-muted mt-1">
-                @if (screen.Group == SnScreenGroup.Same)
+                @if (editable)
+                {
+                    <span>この画面で登録・更新できます。</span>
+                }
+                else if (screen.Group == SnScreenGroup.Same)
                 {
                     <span>スタッフナビゲーターと同じ配置・項目名の画面イメージです（登録・更新はできません）。</span>
                 }

@@ -48,6 +48,14 @@ namespace StaffNavi.Services
             return parts.Length == 2 && int.TryParse(parts[0], out var h) && int.TryParse(parts[1], out var m) ? h * 60 + m : 0;
         }
 
+        /// <summary>1行分の総労働時間と時間外労働（分）。Build の時間の項目と同じ列を使う（有給・遅早は含めない）</summary>
+        public static (int Work, int Overtime) WorkTime(PayCondition c)
+        {
+            var other = Minutes(c, "時間－時間外1") + Minutes(c, "時間－時間外2") + Minutes(c, "時間－時間外3") + Minutes(c, "時間－時間外4");
+            var overtime = Minutes(c, "時間－普通残") + Minutes(c, "時間－深夜残") + other;
+            return (Minutes(c, "時間－基本") + Minutes(c, "時間－深夜") + Minutes(c, "時間－休出") + overtime, overtime);
+        }
+
         private static long Ceiling(decimal value) => (long)Math.Ceiling(value);
 
         /// <summary>「単価－交通費1」（例：「用具,マイカー,,往復 9km,日額 300円,」）の日額</summary>
