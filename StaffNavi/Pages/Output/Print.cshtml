@@ -202,11 +202,11 @@ else
                 <colgroup><col class="snl-label" />@for (var m = 0; m < 13; m++) { <col /> }</colgroup>
                 <tbody>
                     <tr>
-                        <td>@(Model.Year)年1月～@(Model.Year)年12月給与</td>
+                        <td>@(Model.Period.Label)給与</td>
                         @for (var m = 1; m <= 12; m++)
                         {
                             var c = columns[m - 1];
-                            <td class="snl-month"><span>@(m)月@(Model.Mark && c?.AdjustmentCount > 0 ? "◆" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</span></td>
+                            <td class="snl-month"><span>@(Model.Period.MonthAt(m - 1))月@(Model.Mark && c?.AdjustmentCount > 0 ? "◆" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</span></td>
                         }
                         <td class="num">給与計</td>
                     </tr>

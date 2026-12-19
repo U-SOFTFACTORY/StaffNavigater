@@ -52,7 +52,7 @@ namespace StaffNavi.Services
         /// 賃金台帳（スタッフナビゲーターの「賃金台帳印刷」と同じ書式。2026/12/18 に先方の要望で、先方Excel「印刷用」の様式から変更した）。
         /// セルの配置は「印刷用」と同じA〜Z列（月は2列ずつ）。ヘッダーに性別・税区分・入社日・住所などを入れ、明朝体・まとまりごとに罫線、A4横1ページに収める。
         /// </summary>
-        public static void AddLedgerSheet(XLWorkbook book, int year, StaffMember staff, LedgerMonth?[] columns, string companyName, string? sheetName = null)
+        public static void AddLedgerSheet(XLWorkbook book, LedgerPeriod ledgerPeriod, StaffMember staff, LedgerMonth?[] columns, string companyName, string? sheetName = null)
         {
             const string gothic = "ＭＳ ゴシック";
             const XLBorderStyleValues line = XLBorderStyleValues.Hair;
@@ -96,14 +96,14 @@ namespace StaffNavi.Services
             ws.Row(5).Height = 6;
 
             // 6～8行目：月・支払日・対象期間
-            ws.Cell("A6").Value = $"{year}年1月～{year}年12月給与";
+            ws.Cell("A6").Value = $"{ledgerPeriod.Label}給与";
             ws.Cell("A7").Value = "支払日";
             ws.Cell("A8").Value = "対象期間";
             for (var m = 1; m <= 12; m++)
             {
                 var c = 2 + (m - 1) * 2;
                 var col = columns[m - 1];
-                ws.Range(6, c, 6, c + 1).Merge().Value = $"{m}月";
+                ws.Range(6, c, 6, c + 1).Merge().Value = $"{ledgerPeriod.MonthAt(m - 1)}月";
                 var pay = ws.Range(7, c, 7, c + 1).Merge();
                 var period = ws.Range(8, c, 8, c + 1).Merge();
                 if (col != null)

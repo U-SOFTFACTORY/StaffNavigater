@@ -21,10 +21,17 @@ namespace StaffNavi.Pages.Output
         /// <summary>賃金台帳CSVを取り込んでいるか（作成元の初期値に使う）</summary>
         public bool HasSnLedger { get; private set; }
 
+        /// <summary>賃金台帳の期間の開始月（設定の値）と、初期表示の開始年</summary>
+        public int LedgerStart { get; private set; } = 1;
+        public int LedgerYear { get; private set; }
+
         public void OnGet()
         {
             Months = labor.GetMonths();
-            Years = labor.GetYears();
+            // 開始月は画面で変えられるので、前年から始まる期間も選べるようにする
+            LedgerStart = LedgerPeriod.ResolveStart(null, repo.GetSettings().LedgerStartMonth);
+            LedgerYear = LedgerPeriod.DefaultYear(labor.GetYears(LedgerStart), LedgerStart);
+            Years = labor.GetYears().SelectMany(y => new[] { y, y - 1 }).Distinct().OrderDescending().ToList();
             Workplaces = labor.GetStaffWorkplaces();
             HasSnLedger = labor.HasSnLedger();
             // 対象者：タイムシートのある人と、賃金台帳のデータがある人（タイムシートを取り込まない運用でも選べるようにする）
@@ -62,9 +69,10 @@ namespace StaffNavi.Pages.Output
         /// 全スタッフの賃金台帳を出力する。CSV：先方の賃金台帳Excel「csv」シートと同じ項目、
         /// Excel：一覧（csv形式）のシート＋スタッフごとの「印刷用」形式のシート
         /// </summary>
-        public IActionResult OnGetSnLedger(int? year, string? site, string? format, string? source)
+        public IActionResult OnGetSnLedger(int? year, int? start, string? site, string? format, string? source)
         {
-            var target = year ?? labor.GetYears().FirstOrDefault();
+            var startMonth = LedgerPeriod.ResolveStart(start, repo.GetSettings().LedgerStartMonth);
+            var target = new LedgerPeriod(year is >= 1900 and <= 2200 ? year.Value : LedgerPeriod.DefaultYear(labor.GetYears(startMonth), startMonth), startMonth);
             var workplaces = labor.GetStaffWorkplaces();
             var ledgerSource = LedgerSourceExtensions.Parse(source, labor.HasSnLedger());
             var book = labor.GetLedgerBook(target, source: ledgerSource)
@@ -81,7 +89,7 @@ namespace StaffNavi.Pages.Output
                 var staff = labor.LedgerStaff(book.ToDictionary(x => x.Key, x => x.Value)).ToDictionary(s => s.EmployeeNo);
                 var settings = repo.GetSettings();
                 using var workbook = new ClosedXML.Excel.XLWorkbook();
-                ExcelExport.AddTable(workbook, "一覧", rows, $"賃金台帳 {target}年（{siteLabel}・{sourceLabel}）");
+                ExcelExport.AddTable(workbook, "一覧", rows, $"賃金台帳 {target.ShortLabel}（{siteLabel}・{sourceLabel}）");
                 // スタッフごとのシート（印刷用と同じ並び）。人数が多い場合は一覧のみ
                 if (book.Count <= 200)
                 {
@@ -90,11 +98,11 @@ namespace StaffNavi.Pages.Output
                         ExcelExport.AddLedgerSheet(workbook, target, staff[emp], columns, settings.CompanyName);
                     }
                 }
-                repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をExcelで出力しました（{target}年、{siteLabel}、{book.Count}名、{sourceLabel}）");
-                return File(ExcelExport.ToBytes(workbook), ExcelExport.ContentType, $"賃金台帳_{target}_{siteLabel}.xlsx");
+                repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をExcelで出力しました（{target.ShortLabel}、{siteLabel}、{book.Count}名、{sourceLabel}）");
+                return File(ExcelExport.ToBytes(workbook), ExcelExport.ContentType, $"賃金台帳_{target.FileLabel}_{siteLabel}.xlsx");
             }
-            repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をCSVで出力しました（{target}年、{siteLabel}、{book.Count}名、{sourceLabel}）");
-            return File(StaffNavigatorFormat.ToShiftJis(CsvText.Write(rows)), "text/csv", $"賃金台帳_{target}_{siteLabel}.csv");
+            repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をCSVで出力しました（{target.ShortLabel}、{siteLabel}、{book.Count}名、{sourceLabel}）");
+            return File(StaffNavigatorFormat.ToShiftJis(CsvText.Write(rows)), "text/csv", $"賃金台帳_{target.FileLabel}_{siteLabel}.csv");
         }
     }
 }

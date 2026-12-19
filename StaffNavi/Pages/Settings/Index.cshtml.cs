@@ -10,6 +10,8 @@ namespace StaffNavi.Pages.Settings
     {
         public string CompanyName { get; set; } = "";
         public int PayDayOfMonth { get; set; } = 25;
+        /// <summary>賃金台帳の期間の開始月（支給月）</summary>
+        public int LedgerStartMonth { get; set; } = 1;
         public int RoundingUnit { get; set; } = 1;
         public RoundingMode RoundingMode { get; set; }
         public RoundingTarget RoundingTarget { get; set; }
@@ -27,6 +29,7 @@ namespace StaffNavi.Pages.Settings
         {
             CompanyName = s.CompanyName,
             PayDayOfMonth = s.PayDayOfMonth,
+            LedgerStartMonth = s.LedgerStartMonth,
             RoundingUnit = s.RoundingUnit,
             RoundingMode = s.RoundingMode,
             RoundingTarget = s.RoundingTarget,
@@ -44,6 +47,7 @@ namespace StaffNavi.Pages.Settings
         {
             s.CompanyName = CompanyName.Trim();
             s.PayDayOfMonth = PayDayOfMonth;
+            s.LedgerStartMonth = LedgerStartMonth;
             s.RoundingUnit = RoundingUnit;
             s.RoundingMode = RoundingMode;
             s.RoundingTarget = RoundingTarget;
@@ -85,7 +89,7 @@ namespace StaffNavi.Pages.Settings
 
         public IActionResult OnPostSave()
         {
-            if (string.IsNullOrWhiteSpace(Input.CompanyName) || Input.PayDayOfMonth is < 1 or > 31 || !RoundingUnits.Contains(Input.RoundingUnit)
+            if (string.IsNullOrWhiteSpace(Input.CompanyName) || Input.PayDayOfMonth is < 1 or > 31 || Input.LedgerStartMonth is < 1 or > 12 || !RoundingUnits.Contains(Input.RoundingUnit)
                 || Input.OvertimePercent < 25 || Input.Over60Percent < 50 || Input.NightPercent < 25 || Input.HolidayPercent < 35
                 || Input.SocialInsuranceHours is < 0 or > 300 || !MasterData.PrefectureNames.Contains(Input.DefaultInsurancePrefecture))
             {
@@ -96,7 +100,7 @@ namespace StaffNavi.Pages.Settings
             Input.ApplyTo(settings);
             repo.SaveSettings(settings);
             repo.AddLog(User.Identity?.Name ?? "", "設定", $"計算設定を変更しました（計算単位 {settings.RoundingUnit}分・{RoundingLabel(settings.RoundingMode)}・{TargetLabel(settings.RoundingTarget)}、" +
-                $"割増率 普通残{Input.OvertimePercent:0.#}%・60時間超{Input.Over60Percent:0.#}%・深夜{Input.NightPercent:0.#}%・休出{Input.HolidayPercent:0.#}%）");
+                $"割増率 普通残{Input.OvertimePercent:0.#}%・60時間超{Input.Over60Percent:0.#}%・深夜{Input.NightPercent:0.#}%・休出{Input.HolidayPercent:0.#}%、賃金台帳の開始月 {settings.LedgerStartMonth}月）");
             TempData["Message"] = "設定を保存しました。勤務表の賃金・賃金台帳は新しい設定で再計算されます。";
             return RedirectToPage();
         }

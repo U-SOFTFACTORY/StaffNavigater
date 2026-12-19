@@ -19,6 +19,12 @@ namespace StaffNavi.Pages.Output
         [BindProperty(SupportsGet = true)]
         public string? Site { get; set; }
 
+        /// <summary>賃金台帳の期間の開始月（支給月）。未指定は設定の値</summary>
+        [BindProperty(SupportsGet = true)]
+        public int? Start { get; set; }
+
+        public LedgerPeriod Period { get; private set; }
+
         [BindProperty(SupportsGet = true)]
         public string? Emp { get; set; }
 
@@ -52,10 +58,16 @@ namespace StaffNavi.Pages.Output
             if (Type == "ledger")
             {
                 DocumentTitle = "賃金台帳";
-                var year = Year ?? labor.GetYears().FirstOrDefault();
-                Year = year;
-                period = $"{year}年";
-                var book = labor.GetLedgerBook(year, string.IsNullOrEmpty(Emp) ? null : Emp, LedgerSourceExtensions.Parse(Source, labor.HasSnLedger()));
+                var year = Year;
+                Start = LedgerPeriod.ResolveStart(Start, Settings.LedgerStartMonth);
+                Year = year ??= LedgerPeriod.DefaultYear(labor.GetYears(Start.Value), Start.Value);
+                if (year is < 1900 or > 2200)
+                {
+                    return RedirectToPage("/Output/Index", new { NoData = true });
+                }
+                Period = new LedgerPeriod(year.Value, Start.Value);
+                period = Period.ShortLabel;
+                var book = labor.GetLedgerBook(Period, string.IsNullOrEmpty(Emp) ? null : Emp, LedgerSourceExtensions.Parse(Source, labor.HasSnLedger()));
                 Source = LedgerSourceExtensions.Parse(Source, labor.HasSnLedger()).Key();
                 var workplaces = labor.GetStaffWorkplaces();
                 Ledgers = labor.LedgerStaff(book)

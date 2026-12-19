@@ -23,6 +23,12 @@ namespace StaffNavi.Pages.Ledger
         [BindProperty(SupportsGet = true)]
         public string? Source { get; set; }
 
+        /// <summary>期間の開始月（支給月）。未指定は設定の「賃金台帳の開始月」</summary>
+        [BindProperty(SupportsGet = true)]
+        public int? Start { get; set; }
+
+        public LedgerPeriod Period { get; private set; }
+
         public LedgerSource LedgerSource { get; private set; }
 
         public bool HasSnLedger { get; private set; }
@@ -33,7 +39,7 @@ namespace StaffNavi.Pages.Ledger
         public StaffMember? Current { get; private set; }
         public Dictionary<string, HashSet<string>> Workplaces { get; private set; } = [];
 
-        /// <summary>支給月（1～12月）ごとの賃金台帳</summary>
+        /// <summary>支給月（期間の開始月から12か月）ごとの賃金台帳</summary>
         public LedgerMonth?[] Columns { get; private set; } = new LedgerMonth?[12];
 
         /// <summary>賃金台帳CSVの取込状況（何月支給分まで取り込んであるか）</summary>
@@ -45,16 +51,18 @@ namespace StaffNavi.Pages.Ledger
             SnLedgerStatus = HasSnLedger ? labor.GetImportStatus().FirstOrDefault(s => s.Kind == ImportKind.Ledger) : null;
             LedgerSource = LedgerSourceExtensions.Parse(Source, HasSnLedger);
             Source = LedgerSource.Key();
-            Years = labor.GetYears();
+            Start = LedgerPeriod.ResolveStart(Start, repo.GetSettings().LedgerStartMonth);
+            Years = labor.GetYears(Start.Value);
             if (Years.Count == 0)
             {
                 return;
             }
-            Year = Year != null && Years.Contains(Year.Value) ? Year : Years.FirstOrDefault(y => y <= Clock.Now.Year, Years[0]);
+            Year = Year != null && Years.Contains(Year.Value) ? Year : LedgerPeriod.DefaultYear(Years, Start.Value);
+            Period = new LedgerPeriod(Year.Value, Start.Value);
             Workplaces = labor.GetStaffWorkplaces();
             Sites = Workplaces.Values.SelectMany(x => x).Distinct().Order().ToList();
-            var book = labor.GetLedgerBook(Year.Value, source: LedgerSource);
-            // 賃金台帳はその年に支給のあったスタッフが対象
+            var book = labor.GetLedgerBook(Period, source: LedgerSource);
+            // 賃金台帳はその期間に支給のあったスタッフが対象
             StaffList = labor.LedgerStaff(book)
                 .Where(s => string.IsNullOrEmpty(Site) || Workplaces.GetValueOrDefault(s.EmployeeNo)?.Contains(Site) == true)
                 .Where(s => StaffSearch.Matches(s, Q))
@@ -82,18 +90,18 @@ namespace StaffNavi.Pages.Ledger
             var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders };
             rows.AddRange(filled.Select(c => StaffNavigatorFormat.LedgerCsvRow(c)));
             var sourceLabel = LedgerSource.Label();
-            var fileBase = $"賃金台帳_{Year}_{Current.EmployeeNo}";
+            var fileBase = $"賃金台帳_{Period.FileLabel}_{Current.EmployeeNo}";
             if (ExcelExport.ParseFormat(format) == ExportFormat.Excel)
             {
                 using var book = new ClosedXML.Excel.XLWorkbook();
                 // 先方の賃金台帳Excelと同じく「csv」シート（賃金台帳CSVと同じ項目）と「印刷用」シート
                 ExcelExport.AddTable(book, "csv", rows);
-                ExcelExport.AddLedgerSheet(book, Year!.Value, Current, Columns, repo.GetSettings().CompanyName, "印刷用");
+                ExcelExport.AddLedgerSheet(book, Period, Current, Columns, repo.GetSettings().CompanyName, "印刷用");
                 book.Worksheet("印刷用").SetTabActive();
-                repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をExcelで出力しました（{Year}年、{Current.Name}、{sourceLabel}）");
+                repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をExcelで出力しました（{Period.ShortLabel}、{Current.Name}、{sourceLabel}）");
                 return File(ExcelExport.ToBytes(book), ExcelExport.ContentType, fileBase + ".xlsx");
             }
-            repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をCSVで出力しました（{Year}年、{Current.Name}、{sourceLabel}）");
+            repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をCSVで出力しました（{Period.ShortLabel}、{Current.Name}、{sourceLabel}）");
             return File(StaffNavigatorFormat.ToShiftJis(CsvText.Write(rows)), "text/csv", fileBase + ".csv");
         }
     }

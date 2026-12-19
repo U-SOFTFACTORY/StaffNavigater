@@ -415,6 +415,8 @@ namespace StaffNavi.Models
         public string CompanyName { get; set; } = "";
         /// <summary>給与の支払日（締日は末日、支払いは翌月のこの日。土日の場合は直前の平日）</summary>
         public int PayDayOfMonth { get; set; } = 25;
+        /// <summary>賃金台帳の1年の開始月（支給月）。1＝1月～12月、11＝11月～翌年10月。画面で一時的に変えることもできる</summary>
+        public int LedgerStartMonth { get; set; } = 1;
 
         /// <summary>計算単位（分）。1＝1分単位（端数処理なし）</summary>
         public int RoundingUnit { get; set; } = 1;

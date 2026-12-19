@@ -21,7 +21,7 @@
             <div class="panel-title"><h2>出力条件</h2></div>
             @if (Model.NoData)
             {
-                <div class="alert alert-warning py-2">指定した条件に合うデータがありません。対象年・作成元・対象者を変えて、もう一度出力してください。</div>
+                <div class="alert alert-warning py-2">指定した条件に合うデータがありません。期間・作成元・対象者を変えて、もう一度出力してください。</div>
             }
             @if (!hasMonths && Model.Years.Count == 0)
             {
@@ -64,11 +64,20 @@
                             </select>
                         </div>
                         <div class="col-md-6" data-for="ledger" style="display: none">
-                            <label class="form-label">対象年（支給年）</label>
+                            <label class="form-label">期間の開始月（支給月）</label>
+                            <select class="form-select" name="start" data-ledger-start disabled>
+                                @for (var m = 1; m <= 12; m++)
+                                {
+                                    <option value="@m" selected="@(m == Model.LedgerStart)">@(m)月</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6" data-for="ledger" style="display: none">
+                            <label class="form-label">期間（支給月）</label>
                             <select class="form-select" name="year" disabled>
                                 @foreach (var y in Model.Years)
                                 {
-                                    <option value="@y" selected="@(y == Clock.Now.Year)">@(y)年</option>
+                                    <option value="@y" selected="@(y == Model.LedgerYear)">@(new LedgerPeriod(y, Model.LedgerStart).Label)</option>
                                 }
                             </select>
                         </div>
@@ -131,15 +140,23 @@
                             <span class="tile-head">@Icons.Svg("ledger", 18, "blue") 賃金台帳データ（全スタッフ）</span>
                             <span class="tile-sub mb-2">全スタッフの賃金台帳を、先方の賃金台帳Excel（csvシート）と同じ項目で出力します。Excelの場合は、一覧のシートに加えて、スタッフごとに「印刷用」と同じ並びのシートを作成します。</span>
                             <div class="row g-2 mt-auto">
-                                <div class="col-6">
-                                    <select class="form-select form-select-sm" name="year">
-                                        @foreach (var y in Model.Years)
+                                <div class="col-12">
+                                    <select class="form-select form-select-sm" name="start" data-ledger-start aria-label="期間の開始月">
+                                        @for (var m = 1; m <= 12; m++)
                                         {
-                                            <option value="@y" selected="@(y == Clock.Now.Year)">@(y)年</option>
+                                            <option value="@m" selected="@(m == Model.LedgerStart)">@(m)月から1年</option>
                                         }
                                     </select>
                                 </div>
-                                <div class="col-6">
+                                <div class="col-12">
+                                    <select class="form-select form-select-sm" name="year" aria-label="期間">
+                                        @foreach (var y in Model.Years)
+                                        {
+                                            <option value="@y" selected="@(y == Model.LedgerYear)">@(new LedgerPeriod(y, Model.LedgerStart).Label)</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-12">
                                     <select class="form-select form-select-sm" name="site">
                                         <option value="">全就業先</option>
                                         @foreach (var s in Model.Sites)
@@ -256,6 +273,19 @@
 
 @section Scripts {
     <script>
+        // 賃金台帳の開始月を変えたら、期間の選択肢の表示を合わせ、今日を含む期間を選ぶ
+        document.querySelectorAll('[data-ledger-start]').forEach(function (start) {
+            var year = start.form.elements.namedItem('year');
+            start.addEventListener('change', function () {
+                var m = Number(start.value);
+                var current = @Clock.Now.Year - (@Clock.Now.Month < m ? 1 : 0);
+                Array.prototype.forEach.call(year.options, function (o) {
+                    var y = Number(o.value);
+                    o.textContent = y + '年' + m + '月～' + (m === 1 ? y : y + 1) + '年' + (m === 1 ? 12 : m - 1) + '月';
+                });
+                if (year.querySelector('option[value="' + current + '"]')) year.value = String(current);
+            });
+        });
         (function () {
             var form = document.getElementById('outputForm');
             if (!form) return;

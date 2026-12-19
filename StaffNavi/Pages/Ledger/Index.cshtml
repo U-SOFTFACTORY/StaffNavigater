@@ -17,10 +17,10 @@
     {
         <div class="d-flex gap-2 flex-wrap">
             <div class="btn-group">
-                <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" asp-route-format="csv">@Icons.Svg("download", 16) CSV</a>
-                <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" asp-route-format="excel">@Icons.Svg("download", 16) Excel</a>
+                <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" asp-route-format="csv">@Icons.Svg("download", 16) CSV</a>
+                <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" asp-route-format="excel">@Icons.Svg("download", 16) Excel</a>
             </div>
-            <a class="btn btn-primary" asp-page="/Output/Print" asp-route-type="ledger" asp-route-year="@Model.Year" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" target="_blank">@Icons.Svg("printer", 16) 提出用PDF</a>
+            <a class="btn btn-primary" asp-page="/Output/Print" asp-route-type="ledger" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" target="_blank">@Icons.Svg("printer", 16) 提出用PDF</a>
         </div>
     }
 </div>
@@ -44,11 +44,18 @@
                     <option value="calc" selected="@(Model.Source == "calc")">このシステムで計算する（補正・修正後）</option>
                     <option value="payroll" selected="@(Model.Source == "payroll")">給与計算書（スタッフナビゲーター）</option>
                 </select>
-                <label class="form-label small text-muted mb-1">対象年（支給年）</label>
+                <label class="form-label small text-muted mb-1">期間（支給月）</label>
                 <select class="form-select mb-2" name="year" onchange="this.form.submit()">
                     @foreach (var y in Model.Years)
                     {
-                        <option value="@y" selected="@(y == Model.Year)">@(y)年</option>
+                        <option value="@y" selected="@(y == Model.Year)">@(new LedgerPeriod(y, Model.Start!.Value).Label)</option>
+                    }
+                </select>
+                <label class="form-label small text-muted mb-1">期間の開始月</label>
+                <select class="form-select mb-2" name="start" onchange="this.form.year.disabled = true; this.form.submit()">
+                    @for (var m = 1; m <= 12; m++)
+                    {
+                        <option value="@m" selected="@(m == Model.Start)">@(m)月</option>
                     }
                 </select>
                 <label class="form-label small text-muted mb-1">就業先（SS）</label>
@@ -65,7 +72,7 @@
             <div class="staff-list">
                 @foreach (var s in Model.StaffList)
                 {
-                    <a class="staff-item @(s == current ? "active" : "")" asp-route-year="@Model.Year" asp-route-site="@Model.Site" asp-route-q="@Model.Q" asp-route-source="@Model.Source" asp-route-emp="@s.EmployeeNo">
+                    <a class="staff-item @(s == current ? "active" : "")" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-site="@Model.Site" asp-route-q="@Model.Q" asp-route-source="@Model.Source" asp-route-emp="@s.EmployeeNo">
                         <span>
                             <span class="name d-block">@s.Name</span>
                             <span class="meta">@s.EmployeeNo・@string.Join("／", Model.Workplaces.GetValueOrDefault(s.EmployeeNo) ?? [])</span>
@@ -91,12 +98,12 @@
                     <table class="table table-app table-bordered ledger-table">
                         <thead>
                             <tr>
-                                <th style="min-width: 150px">@(Model.Year)年1月～@(Model.Year)年12月給与</th>
+                                <th style="min-width: 150px">@(Model.Period.Label)給与</th>
                                 @for (var m = 1; m <= 12; m++)
                                 {
                                     var col = cols[m - 1];
                                     <th class="num">
-                                        @(m)月
+                                        @(Model.Period.MonthAt(m - 1))月
                                         @if (col != null)
                                         {
                                             <div>

@@ -512,17 +512,17 @@ namespace StaffNavi.Services
             return summary;
         }
 
-        /// <summary>賃金台帳の対象年（支給年）</summary>
-        public List<int> GetYears()
+        /// <summary>賃金台帳の対象年（支給月。startMonth から12か月の期間の、開始年）</summary>
+        public List<int> GetYears(int startMonth = 1)
         {
             var settings = repo.GetSettings();
-            var years = repo.GetBatches().Where(b => b.Kind == ImportKind.Payroll && b.TargetMonth != null).Select(b => int.Parse(b.TargetMonth![..4]))
-                .Concat(GetMonths().Select(m => PayDateFor(DateOnly.ParseExact(m + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), settings).Year))
-                .Concat(SnLedgerBatches().SelectMany(b => SnLedgerOf(b).Keys).Select(k => k.Month.Year))
+            var months = repo.GetBatches().Where(b => b.Kind == ImportKind.Payroll && b.TargetMonth != null).Select(b => MonthStart(b.TargetMonth!))
+                .Concat(GetMonths().Select(m => PayDateFor(DateOnly.ParseExact(m + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), settings)))
+                .Concat(SnLedgerBatches().SelectMany(b => SnLedgerOf(b).Keys).Select(k => k.Month))
                 // 入力結果一覧（締日の月）は、支払日の年（締日の翌月）
                 .Concat(repo.GetBatches().Where(b => b.Kind == ImportKind.Conditions && b.TargetMonth != null)
-                    .Select(b => PayDateFor(DateOnly.ParseExact(b.TargetMonth! + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), settings).Year));
-            return years.Distinct().OrderDescending().ToList();
+                    .Select(b => PayDateFor(DateOnly.ParseExact(b.TargetMonth! + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture), settings)));
+            return months.Select(m => LedgerPeriod.YearOf(m, startMonth)).Distinct().OrderDescending().ToList();
         }
 
         /// <summary>
@@ -683,6 +683,37 @@ namespace StaffNavi.Services
                     if (ledger.PayDate.Year == year)
                     {
                         result[(group.Key, ledger.PayDate.Month - 1)] = ledger;
+                    }
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 指定した期間（開始月から12か月。支給月）の賃金台帳。年をまたぐ場合は、2年分の台帳から該当する月を並べる。
+        /// </summary>
+        public Dictionary<string, LedgerMonth?[]> GetLedgerBook(LedgerPeriod period, string? employeeNo = null, LedgerSource source = LedgerSource.Calculated)
+        {
+            if (period.StartMonth == 1)
+            {
+                return GetLedgerBook(period.Year, employeeNo, source);
+            }
+            var offset = period.StartMonth - 1;
+            var result = new Dictionary<string, LedgerMonth?[]>();
+            foreach (var (year, from, to) in new[] { (period.Year, offset, 12), (period.Year + 1, 0, offset) })
+            {
+                foreach (var (emp, months) in GetLedgerBook(year, employeeNo, source))
+                {
+                    for (var m = from; m < to; m++)
+                    {
+                        if (months[m] != null)
+                        {
+                            if (!result.TryGetValue(emp, out var row))
+                            {
+                                result[emp] = row = new LedgerMonth?[12];
+                            }
+                            row[(m - offset + 12) % 12] = months[m];
+                        }
                     }
                 }
             }
