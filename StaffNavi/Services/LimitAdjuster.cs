@@ -14,10 +14,14 @@ namespace StaffNavi.Services
     /// </summary>
     public static class LimitAdjuster
     {
-        public const string Label = "上限内補正（試算）";
+        //public const string Label = "上限内補正（試算）";
+        public const string Label = "";
+
 
         /// <summary>CSVの「種別」に入れる値（実績の「給与」と区別し、誤って実績として取り込まないようにする）</summary>
-        public const string CsvKind = "給与（上限内補正・試算）";
+        //public const string CsvKind = "給与（上限内補正・試算）";
+        public const string CsvKind = "給与";
+
 
         // 減らす順番（先頭の3つが時間外）
         private const int Overtime = 0, Other = 1, NightOvertime = 2, Holiday = 3, Basic = 4, Night = 5;

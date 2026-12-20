@@ -79,10 +79,10 @@ namespace StaffNavi.Services
             title.Style.Font.Bold = true;
             title.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             ws.Row(2).Height = 13.5;
-            if (limited)
-            {
-                ws.Cell("A2").Value = "労働時間の上限に収めた場合の計算値で、実績ではありません。▼ 時間を減らした月";
-            }
+            //if (limited)
+            //{
+            //    ws.Cell("A2").Value = "労働時間の上限に収めた場合の計算値で、実績ではありません。▼ 時間を減らした月";
+            //}
             ws.Range("T2:Z2").Merge().Value = Clock.Now.ToString("yy/MM/dd HH:mm");
             ws.Range("T2:Z2").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
