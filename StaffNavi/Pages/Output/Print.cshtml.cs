@@ -25,6 +25,11 @@ namespace StaffNavi.Pages.Output
 
         public LedgerPeriod Period { get; private set; }
 
+        /// <summary>上限内補正（試算）で表示するか（false は実績）</summary>
+        [BindProperty(SupportsGet = true)]
+        public bool Limited { get; set; }
+
+
         [BindProperty(SupportsGet = true)]
         public string? Emp { get; set; }
 
@@ -57,7 +62,7 @@ namespace StaffNavi.Pages.Output
 
             if (Type == "ledger")
             {
-                DocumentTitle = "賃金台帳";
+                DocumentTitle = "賃金台帳" + (Limited ? LimitAdjuster.Label : "");
                 var year = Year;
                 Start = LedgerPeriod.ResolveStart(Start, Settings.LedgerStartMonth);
                 Year = year ??= LedgerPeriod.DefaultYear(labor.GetYears(Start.Value), Start.Value);
@@ -67,7 +72,7 @@ namespace StaffNavi.Pages.Output
                 }
                 Period = new LedgerPeriod(year.Value, Start.Value);
                 period = Period.ShortLabel;
-                var book = labor.GetLedgerBook(Period, string.IsNullOrEmpty(Emp) ? null : Emp, LedgerSourceExtensions.Parse(Source, labor.HasSnLedger()));
+                var book = labor.GetLedgerBook(Period, string.IsNullOrEmpty(Emp) ? null : Emp, LedgerSourceExtensions.Parse(Source, labor.HasSnLedger()), Limited);
                 Source = LedgerSourceExtensions.Parse(Source, labor.HasSnLedger()).Key();
                 var workplaces = labor.GetStaffWorkplaces();
                 Ledgers = labor.LedgerStaff(book)

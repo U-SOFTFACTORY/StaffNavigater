@@ -184,7 +184,7 @@ else
         var previousGroup = 0;
         @* スタッフナビゲーターの「賃金台帳印刷」と同じ書式（A4横1ページ・明朝体・まとまりごとに罫線。位置は2026/12/18受領の印刷物に合わせた） *@
         <section class="sheet landscape sn-ledger">
-            <div class="snl-title">賃金台帳</div>
+            <div class="snl-title">賃金台帳@(Model.Limited ? "　" + LimitAdjuster.Label : "")</div>
             <div class="snl-page">@Model.PrintedAt.ToString("yy/MM/dd HH:mm")　PAGE:　@pageNo</div>
             <div class="snl-head">
                 <span style="left: 0; top: 0">ｽﾀｯﾌNo:@staff.EmployeeNo.PadLeft(8, '0')</span>
@@ -206,7 +206,7 @@ else
                         @for (var m = 1; m <= 12; m++)
                         {
                             var c = columns[m - 1];
-                            <td class="snl-month"><span>@(Model.Period.MonthAt(m - 1))月@(Model.Mark && c?.AdjustmentCount > 0 ? "◆" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</span></td>
+                            <td class="snl-month"><span>@(Model.Period.MonthAt(m - 1))月@(c?.LimitCutMinutes > 0 ? "▼" : "")@(Model.Mark && c?.AdjustmentCount > 0 ? "◆" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</span></td>
                         }
                         <td class="num">給与計</td>
                     </tr>
@@ -245,6 +245,10 @@ else
                 </tbody>
             </table>
             <div class="snl-notes">
+                @if (Model.Limited)
+                {
+                    <span>@LimitAdjuster.Label：労働時間の上限に収めた場合の計算値で、実績ではありません。▼ 時間を減らした月</span>
+                }
                 @if (estimated && Model.Source != "calc")
                 {
                     <span>@string.Join("・", filled.Where(x => x.IsEstimate).Select(x => $"{x.PayDate.Month}月"))は@(Model.Source == "ledger" ? "賃金台帳CSV" : "給与計算書")が未取込のため、本システムで計算した値です。</span>

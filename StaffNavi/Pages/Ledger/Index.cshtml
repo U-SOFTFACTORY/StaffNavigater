@@ -17,10 +17,10 @@
     {
         <div class="d-flex gap-2 flex-wrap">
             <div class="btn-group">
-                <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" asp-route-format="csv">@Icons.Svg("download", 16) CSV</a>
-                <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" asp-route-format="excel">@Icons.Svg("download", 16) Excel</a>
+                <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-limited="@Model.Limited" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" asp-route-format="csv">@Icons.Svg("download", 16) CSV</a>
+                <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-limited="@Model.Limited" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" asp-route-format="excel">@Icons.Svg("download", 16) Excel</a>
             </div>
-            <a class="btn btn-primary" asp-page="/Output/Print" asp-route-type="ledger" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" target="_blank">@Icons.Svg("printer", 16) 提出用PDF</a>
+            <a class="btn btn-primary" asp-page="/Output/Print" asp-route-type="ledger" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-limited="@Model.Limited" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" target="_blank">@Icons.Svg("printer", 16) @(Model.Limited ? "試算のPDF" : "提出用PDF")</a>
         </div>
     }
 </div>
@@ -38,6 +38,12 @@
     <div class="col-lg-3">
         <div class="panel">
             <form method="get" class="mb-3">
+                <label class="form-label small text-muted mb-1">表示する値</label>
+                <select class="form-select mb-2" name="limited" onchange="this.form.submit()">
+                    <option value="false" selected="@(!Model.Limited)">実績</option>
+                    <option value="true" selected="@Model.Limited">@LimitAdjuster.Label</option>
+                </select>
+                <input type="hidden" name="emp" value="@current?.EmployeeNo" />
                 <label class="form-label small text-muted mb-1">作成元</label>
                 <select class="form-select mb-2" name="source" onchange="this.form.submit()">
                     <option value="ledger" selected="@(Model.Source == "ledger")">賃金台帳CSV（スタッフナビゲーター）@(Model.HasSnLedger ? "" : "・未取込")</option>
@@ -72,7 +78,7 @@
             <div class="staff-list">
                 @foreach (var s in Model.StaffList)
                 {
-                    <a class="staff-item @(s == current ? "active" : "")" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-site="@Model.Site" asp-route-q="@Model.Q" asp-route-source="@Model.Source" asp-route-emp="@s.EmployeeNo">
+                    <a class="staff-item @(s == current ? "active" : "")" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-limited="@Model.Limited" asp-route-site="@Model.Site" asp-route-q="@Model.Q" asp-route-source="@Model.Source" asp-route-emp="@s.EmployeeNo">
                         <span>
                             <span class="name d-block">@s.Name</span>
                             <span class="meta">@s.EmployeeNo・@string.Join("／", Model.Workplaces.GetValueOrDefault(s.EmployeeNo) ?? [])</span>
@@ -93,6 +99,19 @@
                     <div class="col-sm-6 col-xl-3"><span class="text-muted">ｽﾀｯﾌ区分</span><div class="fw-bold">@current.Category</div></div>
                 </div>
             </div>
+            @if (Model.Limited)
+            {
+                var limits = LimitAdjuster.OvertimeLimits(Model.Settings);
+                <div class="note-box mb-3">
+                    @Icons.Svg("alert", 18)
+                    <div>
+                        <strong>@LimitAdjuster.Label を表示しています（実績ではありません）。</strong>
+                        総労働時間（月@(Model.Settings.MonthlyWorkHours)・年@(Model.Settings.YearlyWorkHours.ToString("#,0"))時間）と、時間外（月@(limits.Month)・年@(limits.Year)時間）の上限に収めた場合の値です。
+                        普通残・その他時間外・深夜残・休出・基本・深夜の順に減らし、賃金・雇用保険料・所得税を計算し直しています。年の上限は、取込済みの月の合計に対して、各月を同じ割合で減らします。
+                        <a href="/SnMasters/WorkLimit">上限の設定</a>
+                    </div>
+                </div>
+            }
             <div class="panel">
                 <div class="table-wrap">
                     <table class="table table-app table-bordered ledger-table">
@@ -116,6 +135,10 @@
                                                     <span class="pill pill-green" title="@col.Source">@(Model.LedgerSource == LedgerSource.SnLedger ? "賃金台帳CSV" : "給与計算書")</span>
                                                 }
                                             </div>
+                                            @if (col.LimitCutMinutes > 0)
+                                            {
+                                                <div><span class="pill pill-red" title="上限に収めるために減らした時間">−@StaffNavigatorFormat.Time(col.LimitCutMinutes)</span></div>
+                                            }
                                             @if (col.ConditionDifferenceCount > 0)
                                             {
                                                 <div class="d-print-none"><span class="pill pill-orange" title="入力結果一覧の行ごとの計算結果（スタッフナビゲーター）と、このシステムの計算が違う項目の数">SN差@(col.ConditionDifferenceCount)</span></div>
@@ -176,7 +199,7 @@
                                     <td class="num fw-bold">@(filled.Count > 0 ? StaffNavigatorFormat.Total(item, filled) : "")</td>
                                 </tr>
                             }
-                            @if (Model.LedgerSource == LedgerSource.Calculated && filled.Any(c => c.PayrollNetPay != null))
+                            @if (!Model.Limited && Model.LedgerSource == LedgerSource.Calculated && filled.Any(c => c.PayrollNetPay != null))
                             {
                                 var compared = filled.Where(c => c.PayrollNetPay != null).ToList();
                                 <tr class="group-start compare-row">

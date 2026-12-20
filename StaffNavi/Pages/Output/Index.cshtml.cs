@@ -69,13 +69,13 @@ namespace StaffNavi.Pages.Output
         /// 全スタッフの賃金台帳を出力する。CSV：先方の賃金台帳Excel「csv」シートと同じ項目、
         /// Excel：一覧（csv形式）のシート＋スタッフごとの「印刷用」形式のシート
         /// </summary>
-        public IActionResult OnGetSnLedger(int? year, int? start, string? site, string? format, string? source)
+        public IActionResult OnGetSnLedger(int? year, int? start, string? site, string? format, string? source, bool limited = false)
         {
             var startMonth = LedgerPeriod.ResolveStart(start, repo.GetSettings().LedgerStartMonth);
             var target = new LedgerPeriod(year is >= 1900 and <= 2200 ? year.Value : LedgerPeriod.DefaultYear(labor.GetYears(startMonth), startMonth), startMonth);
             var workplaces = labor.GetStaffWorkplaces();
             var ledgerSource = LedgerSourceExtensions.Parse(source, labor.HasSnLedger());
-            var book = labor.GetLedgerBook(target, source: ledgerSource)
+            var book = labor.GetLedgerBook(target, source: ledgerSource, limited: limited)
                 .Where(x => string.IsNullOrEmpty(site) || workplaces.GetValueOrDefault(x.Key)?.Contains(site) == true)
                 .OrderBy(x => x.Key.PadLeft(8, '0'))
                 .ToList();
@@ -83,7 +83,8 @@ namespace StaffNavi.Pages.Output
             var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders };
             rows.AddRange(all.Select(c => StaffNavigatorFormat.LedgerCsvRow(c)));
             var siteLabel = string.IsNullOrEmpty(site) ? "全就業先" : site;
-            var sourceLabel = ledgerSource.Label();
+            var sourceLabel = ledgerSource.Label() + (limited ? "・" + LimitAdjuster.Label : "");
+            var fileBase = $"賃金台帳{(limited ? "_" + LimitAdjuster.Label : "")}_{target.FileLabel}_{siteLabel}";
             if (ExcelExport.ParseFormat(format) == ExportFormat.Excel)
             {
                 var staff = labor.LedgerStaff(book.ToDictionary(x => x.Key, x => x.Value)).ToDictionary(s => s.EmployeeNo);
@@ -99,10 +100,10 @@ namespace StaffNavi.Pages.Output
                     }
                 }
                 repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をExcelで出力しました（{target.ShortLabel}、{siteLabel}、{book.Count}名、{sourceLabel}）");
-                return File(ExcelExport.ToBytes(workbook), ExcelExport.ContentType, $"賃金台帳_{target.FileLabel}_{siteLabel}.xlsx");
+                return File(ExcelExport.ToBytes(workbook), ExcelExport.ContentType, fileBase + ".xlsx");
             }
             repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をCSVで出力しました（{target.ShortLabel}、{siteLabel}、{book.Count}名、{sourceLabel}）");
-            return File(StaffNavigatorFormat.ToShiftJis(CsvText.Write(rows)), "text/csv", $"賃金台帳_{target.FileLabel}_{siteLabel}.csv");
+            return File(StaffNavigatorFormat.ToShiftJis(CsvText.Write(rows)), "text/csv", fileBase + ".csv");
         }
     }
 }

@@ -82,6 +82,13 @@
                             </select>
                         </div>
                         <div class="col-md-6" data-for="ledger" style="display: none">
+                            <label class="form-label">出力する値</label>
+                            <select class="form-select" name="limited" disabled>
+                                <option value="false">実績</option>
+                                <option value="true">@LimitAdjuster.Label</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6" data-for="ledger" style="display: none">
                             <label class="form-label">作成元</label>
                             <select class="form-select" name="source" disabled>
                                 <option value="ledger" selected="@(defaultSource == "ledger")">賃金台帳CSV（スタッフナビゲーター）</option>
@@ -163,6 +170,12 @@
                                         {
                                             <option value="@s">@s</option>
                                         }
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <select class="form-select form-select-sm" name="limited" aria-label="出力する値">
+                                        <option value="false">実績</option>
+                                        <option value="true">@LimitAdjuster.Label</option>
                                     </select>
                                 </div>
                                 <div class="col-12">

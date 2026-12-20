@@ -136,6 +136,7 @@ namespace StaffNavi.Services
                 PeriodEnd = close,
                 IsEstimate = true,
                 Source = source,
+                FixedBasicPay = rows.All(c => Get(c, "形態") == "月給"),
                 ConditionDifferenceCount = results.Sum(r => r.Differences.Count),
             };
             decimal Days(string name) => rows.Sum(c => Number(c, name));

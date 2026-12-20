@@ -125,7 +125,7 @@ namespace StaffNavi.Services
 
         public static object?[] LedgerCsvRow(LedgerMonth s) =>
         [
-            s.EmployeeNo, s.Name, s.Gender, "給与", s.PayDate.Year, s.PayDate.Month, "",
+            s.EmployeeNo, s.Name, s.Gender, s.IsLimited ? LimitAdjuster.CsvKind : "給与", s.PayDate.Year, s.PayDate.Month, "",
             s.PayDate.ToString("yyyy/MM/dd"), s.PeriodStart.ToString("yyyy/MM/dd"), s.PeriodEnd.ToString("yyyy/MM/dd"),
             Fmt.Days(s.WorkDays), Fmt.Days(s.AbsenceDays), Fmt.Days(s.HolidayWorkDays), Fmt.Days(s.PaidLeaveDays), Fmt.Days(s.LateEarlyDays),
             Fmt.Days(s.SpecialLeaveDays), Fmt.Days(s.Leave2Days), Fmt.Days(s.Leave3Days), Fmt.Days(s.Leave4Days),

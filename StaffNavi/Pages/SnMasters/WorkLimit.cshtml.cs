@@ -17,6 +17,7 @@ namespace StaffNavi.Pages.SnMasters
             public int SpecialMonthHours { get; set; }
             public int SpecialYearHours { get; set; }
             public int WorkYearStartMonth { get; set; }
+            public bool AdjustToSpecial { get; set; }
         }
 
         [BindProperty]
@@ -35,6 +36,7 @@ namespace StaffNavi.Pages.SnMasters
                 SpecialMonthHours = Settings.SpecialMonthHours,
                 SpecialYearHours = Settings.SpecialYearHours,
                 WorkYearStartMonth = Settings.WorkYearStartMonth,
+                AdjustToSpecial = Settings.AdjustToSpecial,
             };
         }
 
@@ -62,9 +64,10 @@ namespace StaffNavi.Pages.SnMasters
             s.SpecialMonthHours = i.SpecialMonthHours;
             s.SpecialYearHours = i.SpecialYearHours;
             s.WorkYearStartMonth = i.WorkYearStartMonth;
+            s.AdjustToSpecial = i.AdjustToSpecial;
             repo.SaveSettings(s);
             repo.AddLog(User.Identity?.Name ?? "", "マスタ", $"労働時間・36協定の上限を変更しました（総労働時間 月{i.MonthlyWorkHours}・年{i.YearlyWorkHours}、36協定 月{i.OvertimeMonthHours}・年{i.OvertimeYearHours}、" +
-                $"特別条項 月{i.SpecialMonthHours}・年{i.SpecialYearHours}、起算月 {i.WorkYearStartMonth}月）");
+                $"特別条項 月{i.SpecialMonthHours}・年{i.SpecialYearHours}、起算月 {i.WorkYearStartMonth}月、上限内補正は{(i.AdjustToSpecial ? "特別条項" : "36協定")}の時間）");
             TempData["Message"] = "労働時間・36協定の上限を保存しました。勤務表の要確認と労働時間チェックに反映されます。";
             return RedirectToPage();
         }

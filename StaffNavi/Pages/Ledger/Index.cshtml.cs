@@ -29,6 +29,12 @@ namespace StaffNavi.Pages.Ledger
 
         public LedgerPeriod Period { get; private set; }
 
+        /// <summary>上限内補正（試算）で表示するか（false は実績）</summary>
+        [BindProperty(SupportsGet = true)]
+        public bool Limited { get; set; }
+
+        public LaborSettings Settings { get; private set; } = new();
+
         public LedgerSource LedgerSource { get; private set; }
 
         public bool HasSnLedger { get; private set; }
@@ -47,11 +53,12 @@ namespace StaffNavi.Pages.Ledger
 
         public void OnGet()
         {
+            Settings = repo.GetSettings();
             HasSnLedger = labor.HasSnLedger();
             SnLedgerStatus = HasSnLedger ? labor.GetImportStatus().FirstOrDefault(s => s.Kind == ImportKind.Ledger) : null;
             LedgerSource = LedgerSourceExtensions.Parse(Source, HasSnLedger);
             Source = LedgerSource.Key();
-            Start = LedgerPeriod.ResolveStart(Start, repo.GetSettings().LedgerStartMonth);
+            Start = LedgerPeriod.ResolveStart(Start, Settings.LedgerStartMonth);
             Years = labor.GetYears(Start.Value);
             if (Years.Count == 0)
             {
@@ -72,7 +79,9 @@ namespace StaffNavi.Pages.Ledger
             Emp = Current?.EmployeeNo;
             if (Current != null)
             {
-                Columns = book[Current.EmployeeNo];
+                Columns = Limited
+                    ? labor.GetLedgerBook(Period, Current.EmployeeNo, LedgerSource, limited: true).GetValueOrDefault(Current.EmployeeNo) ?? Columns
+                    : book[Current.EmployeeNo];
             }
         }
 
@@ -89,14 +98,14 @@ namespace StaffNavi.Pages.Ledger
             var filled = Columns.Where(c => c != null).Select(c => c!).ToList();
             var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders };
             rows.AddRange(filled.Select(c => StaffNavigatorFormat.LedgerCsvRow(c)));
-            var sourceLabel = LedgerSource.Label();
-            var fileBase = $"賃金台帳_{Period.FileLabel}_{Current.EmployeeNo}";
+            var sourceLabel = LedgerSource.Label() + (Limited ? "・" + LimitAdjuster.Label : "");
+            var fileBase = $"賃金台帳{(Limited ? "_" + LimitAdjuster.Label : "")}_{Period.FileLabel}_{Current.EmployeeNo}";
             if (ExcelExport.ParseFormat(format) == ExportFormat.Excel)
             {
                 using var book = new ClosedXML.Excel.XLWorkbook();
                 // 先方の賃金台帳Excelと同じく「csv」シート（賃金台帳CSVと同じ項目）と「印刷用」シート
                 ExcelExport.AddTable(book, "csv", rows);
-                ExcelExport.AddLedgerSheet(book, Period, Current, Columns, repo.GetSettings().CompanyName, "印刷用");
+                ExcelExport.AddLedgerSheet(book, Period, Current, Columns, Settings.CompanyName, "印刷用");
                 book.Worksheet("印刷用").SetTabActive();
                 repo.AddLog(User.Identity?.Name ?? "", "資料出力", $"賃金台帳をExcelで出力しました（{Period.ShortLabel}、{Current.Name}、{sourceLabel}）");
                 return File(ExcelExport.ToBytes(book), ExcelExport.ContentType, fileBase + ".xlsx");

@@ -35,6 +35,13 @@ namespace StaffNavi.Services
         /// <summary>入力結果一覧から計算した場合の、スタッフナビゲーターの計算結果（行ごと）と違った項目の数</summary>
         public int ConditionDifferenceCount { get; set; }
 
+        /// <summary>上限内補正（試算）の値か。true の場合は実績ではない（LimitAdjuster）</summary>
+        public bool IsLimited { get; set; }
+        /// <summary>上限内補正で減らした時間（分）。0なら実績のまま</summary>
+        public int LimitCutMinutes { get; set; }
+        /// <summary>基本給が月給で、時間を減らしても変わらないか（入力結果一覧から計算した月のみ分かる）</summary>
+        public bool FixedBasicPay { get; set; }
+
         public decimal WorkDays { get; set; }
         public decimal AbsenceDays { get; set; }
         public decimal HolidayWorkDays { get; set; }

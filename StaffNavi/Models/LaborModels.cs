@@ -459,5 +459,7 @@ namespace StaffNavi.Models
         public int SpecialYearHours { get; set; } = 720;
         /// <summary>年間の集計を始める月（36協定の起算月。就業月）</summary>
         public int WorkYearStartMonth { get; set; } = 4;
+        /// <summary>上限内補正（試算）で、時間外を特別条項の上限に収めるか（false は36協定の上限）</summary>
+        public bool AdjustToSpecial { get; set; }
     }
 }

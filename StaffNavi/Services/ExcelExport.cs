@@ -71,12 +71,18 @@ namespace StaffNavi.Services
             // 1行目：タイトル（中央）、2行目：出力日時
             ws.Row(1).Height = 30;
             var title = ws.Range("A1:Z1").Merge();
-            title.Value = "賃金台帳";
+            // 上限内補正（試算）の場合は、実績と区別できるように必ず表示する
+            var limited = columns.Any(x => x?.IsLimited == true);
+            title.Value = limited ? "賃金台帳　" + LimitAdjuster.Label : "賃金台帳";
             title.Style.Font.FontName = gothic;
             title.Style.Font.FontSize = 22;
             title.Style.Font.Bold = true;
             title.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             ws.Row(2).Height = 13.5;
+            if (limited)
+            {
+                ws.Cell("A2").Value = "労働時間の上限に収めた場合の計算値で、実績ではありません。▼ 時間を減らした月";
+            }
             ws.Range("T2:Z2").Merge().Value = Clock.Now.ToString("yy/MM/dd HH:mm");
             ws.Range("T2:Z2").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
@@ -103,7 +109,7 @@ namespace StaffNavi.Services
             {
                 var c = 2 + (m - 1) * 2;
                 var col = columns[m - 1];
-                ws.Range(6, c, 6, c + 1).Merge().Value = $"{ledgerPeriod.MonthAt(m - 1)}月";
+                ws.Range(6, c, 6, c + 1).Merge().Value = $"{ledgerPeriod.MonthAt(m - 1)}月{(col?.LimitCutMinutes > 0 ? "▼" : "")}";
                 var pay = ws.Range(7, c, 7, c + 1).Merge();
                 var period = ws.Range(8, c, 8, c + 1).Merge();
                 if (col != null)

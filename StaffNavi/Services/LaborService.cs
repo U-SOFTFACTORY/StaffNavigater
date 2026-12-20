@@ -692,17 +692,43 @@ namespace StaffNavi.Services
         /// <summary>
         /// 指定した期間（開始月から12か月。支給月）の賃金台帳。年をまたぐ場合は、2年分の台帳から該当する月を並べる。
         /// </summary>
-        public Dictionary<string, LedgerMonth?[]> GetLedgerBook(LedgerPeriod period, string? employeeNo = null, LedgerSource source = LedgerSource.Calculated)
+        public Dictionary<string, LedgerMonth?[]> GetLedgerBook(LedgerPeriod period, string? employeeNo = null, LedgerSource source = LedgerSource.Calculated, bool limited = false) =>
+            limited ? GetLimitedBook(period, employeeNo, source) : JoinYears(period, year => GetLedgerBook(year, employeeNo, source));
+
+        /// <summary>
+        /// 上限内補正（試算）の賃金台帳。年の上限は起算月からの12か月（就業月）で判定するため、表示する期間にかかる年度をすべて計算してから、期間の月を取り出す。
+        /// 保存はせず、実績から都度計算する
+        /// </summary>
+        private Dictionary<string, LedgerMonth?[]> GetLimitedBook(LedgerPeriod period, string? employeeNo, LedgerSource source)
+        {
+            var settings = repo.GetSettings();
+            var staff = repo.GetStaff().ToDictionary(s => s.EmployeeNo);
+            var years = new Dictionary<int, Dictionary<string, LedgerMonth?[]>>();
+            Dictionary<string, LedgerMonth?[]> Book(int year) => years.TryGetValue(year, out var b) ? b : years[year] = GetLedgerBook(year, employeeNo, source);
+            // 就業月の翌月に支給するため、年度の最初の支給月は起算月の翌月
+            var start = settings.WorkYearStartMonth % 12 + 1;
+            for (var year = LedgerPeriod.YearOf(period.First, start); year <= LedgerPeriod.YearOf(period.Last, start); year++)
+            {
+                foreach (var (emp, months) in JoinYears(new LedgerPeriod(year, start), Book))
+                {
+                    LimitAdjuster.Apply(months.OfType<LedgerMonth>().ToList(), settings, staff.GetValueOrDefault(emp) ?? new StaffMember { EmployeeNo = emp });
+                }
+            }
+            return JoinYears(period, Book);
+        }
+
+        /// <summary>支給年ごとの台帳から、期間（開始月から12か月）の月を並べる</summary>
+        private static Dictionary<string, LedgerMonth?[]> JoinYears(LedgerPeriod period, Func<int, Dictionary<string, LedgerMonth?[]>> book)
         {
             if (period.StartMonth == 1)
             {
-                return GetLedgerBook(period.Year, employeeNo, source);
+                return book(period.Year);
             }
             var offset = period.StartMonth - 1;
             var result = new Dictionary<string, LedgerMonth?[]>();
             foreach (var (year, from, to) in new[] { (period.Year, offset, 12), (period.Year + 1, 0, offset) })
             {
-                foreach (var (emp, months) in GetLedgerBook(year, employeeNo, source))
+                foreach (var (emp, months) in book(year))
                 {
                     for (var m = from; m < to; m++)
                     {
