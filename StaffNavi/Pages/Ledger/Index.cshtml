@@ -13,14 +13,14 @@
         <h1 class="page-title">賃金台帳</h1>
         <div class="page-sub">スタッフナビゲーターの賃金台帳CSV（またはこのシステムで計算した値）から、スタッフナビゲーターの賃金台帳と同じ書式で1年分を作成します</div>
     </div>
-    @if (current != null)
+    @if (current != null && Model.Limited != null)
     {
         <div class="d-flex gap-2 flex-wrap">
             <div class="btn-group">
                 <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-limited="@Model.Limited" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" asp-route-format="csv">@Icons.Svg("download", 16) CSV</a>
                 <a class="btn btn-outline-secondary" asp-page-handler="Csv" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-limited="@Model.Limited" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" asp-route-format="excel">@Icons.Svg("download", 16) Excel</a>
             </div>
-            <a class="btn btn-primary" asp-page="/Output/Print" asp-route-type="ledger" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-limited="@Model.Limited" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" target="_blank">@Icons.Svg("printer", 16) @(Model.Limited ? "試算のPDF" : "提出用PDF")</a>
+            <a class="btn btn-primary" asp-page="/Output/Print" asp-route-type="ledger" asp-route-year="@Model.Year" asp-route-start="@Model.Start" asp-route-limited="@Model.Limited" asp-route-emp="@current.EmployeeNo" asp-route-source="@Model.Source" target="_blank">@Icons.Svg("printer", 16) @(Model.Limited == true ? "試算のPDF" : "提出用PDF")</a>
         </div>
     }
 </div>
@@ -38,11 +38,6 @@
     <div class="col-lg-3">
         <div class="panel">
             <form method="get" class="mb-3">
-                <label class="form-label small text-muted mb-1">表示する値</label>
-                <select class="form-select mb-2" name="limited" onchange="this.form.submit()">
-                    <option value="false" selected="@(!Model.Limited)">実績</option>
-                    <option value="true" selected="@Model.Limited">@LimitAdjuster.Label</option>
-                </select>
                 <input type="hidden" name="emp" value="@current?.EmployeeNo" />
                 <label class="form-label small text-muted mb-1">作成元</label>
                 <select class="form-select mb-2" name="source" onchange="this.form.submit()">
@@ -72,7 +67,14 @@
                         <option value="@s" selected="@(s == Model.Site)">@s</option>
                     }
                 </select>
-                <input class="form-control" type="search" name="q" value="@Model.Q" placeholder="氏名・スタッフ番号で絞込" />
+                <label class="form-label small text-muted mb-1">氏名・スタッフ番号</label>
+                <input class="form-control mb-2" type="search" name="q" value="@Model.Q" placeholder="氏名・スタッフ番号で絞込" />
+                <label class="form-label small text-muted mb-1">表示する値</label>
+                <select class="form-select @(Model.Limited == null ? "border-primary" : "")" name="limited" aria-label="表示する値" onchange="this.form.submit()">
+                    <option value="" selected="@(Model.Limited == null)">選択してください</option>
+                    <option value="false" selected="@(Model.Limited == false)">実績</option>
+                    <option value="true" selected="@(Model.Limited == true)">@LimitAdjuster.Label</option>
+                </select>
             </form>
             <div class="small text-muted mb-1">@Model.StaffList.Count 名</div>
             <div class="staff-list">
@@ -99,7 +101,17 @@
                     <div class="col-sm-6 col-xl-3"><span class="text-muted">ｽﾀｯﾌ区分</span><div class="fw-bold">@current.Category</div></div>
                 </div>
             </div>
-            @if (Model.Limited)
+        }
+        @if (current != null && Model.Limited == null)
+        {
+            <div class="note-box mb-3">
+                @Icons.Svg("help", 18)
+                <div><strong>「表示する値」を選択してください。</strong>左の欄で「実績」または「@LimitAdjuster.Label」を選ぶと、賃金台帳を表示します。</div>
+            </div>
+        }
+        @if (current != null && Model.Limited != null)
+        {
+            @if (Model.Limited == true)
             {
                 var limits = LimitAdjuster.OvertimeLimits(Model.Settings);
                 <div class="note-box mb-3">
@@ -199,7 +211,7 @@
                                     <td class="num fw-bold">@(filled.Count > 0 ? StaffNavigatorFormat.Total(item, filled) : "")</td>
                                 </tr>
                             }
-                            @if (!Model.Limited && Model.LedgerSource == LedgerSource.Calculated && filled.Any(c => c.PayrollNetPay != null))
+                            @if (Model.Limited == false && Model.LedgerSource == LedgerSource.Calculated && filled.Any(c => c.PayrollNetPay != null))
                             {
                                 var compared = filled.Where(c => c.PayrollNetPay != null).ToList();
                                 <tr class="group-start compare-row">

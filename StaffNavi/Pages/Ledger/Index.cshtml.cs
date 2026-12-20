@@ -29,9 +29,9 @@ namespace StaffNavi.Pages.Ledger
 
         public LedgerPeriod Period { get; private set; }
 
-        /// <summary>上限内補正（試算）で表示するか（false は実績）</summary>
+        /// <summary>上限内補正（試算）で表示するか（false は実績、null は未選択。未選択の間は賃金台帳を表示・出力しない）</summary>
         [BindProperty(SupportsGet = true)]
-        public bool Limited { get; set; }
+        public bool? Limited { get; set; }
 
         public LaborSettings Settings { get; private set; } = new();
 
@@ -77,9 +77,9 @@ namespace StaffNavi.Pages.Ledger
                 .ToList();
             Current = StaffList.FirstOrDefault(s => s.EmployeeNo == Emp) ?? StaffList.FirstOrDefault();
             Emp = Current?.EmployeeNo;
-            if (Current != null)
+            if (Current != null && Limited != null)
             {
-                Columns = Limited
+                Columns = Limited == true
                     ? labor.GetLedgerBook(Period, Current.EmployeeNo, LedgerSource, limited: true).GetValueOrDefault(Current.EmployeeNo) ?? Columns
                     : book[Current.EmployeeNo];
             }
@@ -91,15 +91,15 @@ namespace StaffNavi.Pages.Ledger
         public IActionResult OnGetCsv(string? format)
         {
             OnGet();
-            if (Current == null)
+            if (Current == null || Limited == null)
             {
-                return RedirectToPage();
+                return RedirectToPage(new { Year, Start, Source, Site, Q, Emp });
             }
             var filled = Columns.Where(c => c != null).Select(c => c!).ToList();
             var rows = new List<IEnumerable<object?>> { StaffNavigatorFormat.LedgerCsvHeaders };
             rows.AddRange(filled.Select(c => StaffNavigatorFormat.LedgerCsvRow(c)));
-            var sourceLabel = LedgerSource.Label() + (Limited ? "・" + LimitAdjuster.Label : "");
-            var fileBase = $"賃金台帳{(Limited ? "_" + LimitAdjuster.Label : "")}_{Period.FileLabel}_{Current.EmployeeNo}";
+            var sourceLabel = LedgerSource.Label() + (Limited == true ? "・" + LimitAdjuster.Label : "");
+            var fileBase = $"賃金台帳{(Limited == true ? "_" + LimitAdjuster.Label : "")}_{Period.FileLabel}_{Current.EmployeeNo}";
             if (ExcelExport.ParseFormat(format) == ExportFormat.Excel)
             {
                 using var book = new ClosedXML.Excel.XLWorkbook();
