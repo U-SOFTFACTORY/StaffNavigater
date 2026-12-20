@@ -109,7 +109,8 @@ namespace StaffNavi.Services
             {
                 var c = 2 + (m - 1) * 2;
                 var col = columns[m - 1];
-                ws.Range(6, c, 6, c + 1).Merge().Value = $"{ledgerPeriod.MonthAt(m - 1)}月{(col?.LimitCutMinutes > 0 ? "▼" : "")}";
+                //ws.Range(6, c, 6, c + 1).Merge().Value = $"{ledgerPeriod.MonthAt(m - 1)}月{(col?.LimitCutMinutes > 0 ? "▼" : "")}";
+                ws.Range(6, c, 6, c + 1).Merge().Value = $"{ledgerPeriod.MonthAt(m - 1)}月{(col?.LimitCutMinutes > 0 ? "" : "")}";
                 var pay = ws.Range(7, c, 7, c + 1).Merge();
                 var period = ws.Range(8, c, 8, c + 1).Merge();
                 if (col != null)

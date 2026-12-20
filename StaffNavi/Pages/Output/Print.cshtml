@@ -206,7 +206,9 @@ else
                         @for (var m = 1; m <= 12; m++)
                         {
                             var c = columns[m - 1];
-                            <td class="snl-month"><span>@(Model.Period.MonthAt(m - 1))月@(c?.LimitCutMinutes > 0 ? "▼" : "")@(Model.Mark && c?.AdjustmentCount > 0 ? "◆" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</span></td>
+                            @* <td class="snl-month"><span>@(Model.Period.MonthAt(m - 1))月@(c?.LimitCutMinutes > 0 ? "▼" : "")@(Model.Mark && c?.AdjustmentCount > 0 ? "◆" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</span></td> *@
+                            <td class="snl-month"><span>@(Model.Period.MonthAt(m - 1))月@(c?.LimitCutMinutes > 0 ? "" : "")@(Model.Mark && c?.AdjustmentCount > 0 ? "◆" : "")@(Model.Mark && c?.CorrectionCount > 0 ? "※" : "")</span></td>
+
                         }
                         <td class="num">給与計</td>
                     </tr>
