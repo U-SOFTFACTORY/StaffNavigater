@@ -73,7 +73,7 @@
                 <select class="form-select @(Model.Limited == null ? "border-primary" : "")" name="limited" aria-label="表示する値" onchange="this.form.submit()">
                     <option value="" selected="@(Model.Limited == null)">選択してください</option>
                     <option value="false" selected="@(Model.Limited == false)">実績</option>
-                    <option value="true" selected="@(Model.Limited == true)">@LimitAdjuster.Label</option>
+                    <option value="true" selected="@(Model.Limited == true)">上限内補正（試算）</option>
                 </select>
             </form>
             <div class="small text-muted mb-1">@Model.StaffList.Count 名</div>

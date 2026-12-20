@@ -520,7 +520,7 @@ namespace StaffNavi.Services
                 }
                 if (values["種別"] == LimitAdjuster.CsvKind)
                 {
-                    //AddIssue(pending, line, ImportIssue.Error, "上限内補正（試算）のCSVです。実績ではないため取り込めません。", TrimNo(values["スタッフ番号"]));
+                    AddIssue(pending, line, ImportIssue.Error, "上限内補正（試算）のCSVです。実績ではないため取り込めません。", TrimNo(values["スタッフ番号"]));
                     return;
                 }
                 if (values["種別"] == "賞与")
